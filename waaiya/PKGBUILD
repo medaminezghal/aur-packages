@@ -24,11 +24,13 @@ depends=('at-spi2-core'
          'systemd')
 makedepends=('clang'
              'cmake'
+             'fvm'
              'git'
              'ninja'
              'unzip')
 checkdepends=('python'
-              'python-numpy')
+              'python-numpy'
+              'procps-ng')
 optdepends=('pipewire-pulse: sound server'
             'pulseaudio: sound server'
 
@@ -42,7 +44,6 @@ optdepends=('pipewire-pulse: sound server'
             'pipewire: screen blur on Wayland')
 _models_tag=models-v1
 _vision_tag=models-vision-v1
-_fvmver=4.3.2
 _flutterver=3.41.5
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "$url/releases/download/$_models_tag/dfn3_stream_int8.onnx"
@@ -53,7 +54,6 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "$url/releases/download/$_vision_tag/person_yolox_nano.onnx"
         "$url/releases/download/$_vision_tag/gender_v2.onnx"
         "$url/releases/download/$_vision_tag/nsfw_marqo_int8.onnx"
-        "fvm-$_fvmver-linux-x64.tar.gz::https://github.com/leoafarias/fvm/releases/download/$_fvmver/fvm-$_fvmver-linux-x64.tar.gz"
         "org.islamicmute.waaiya_desktop.desktop")
 sha256sums=('b82486839630fd3e399f0a22ce9e8bd9cdfabc66a3e6966ada75074b9a68cef6'
             'd3cb83617f8c21f2ec1f7a027560c9443f4346a34f6e324d481d8fcf3a320ed0'
@@ -64,7 +64,6 @@ sha256sums=('b82486839630fd3e399f0a22ce9e8bd9cdfabc66a3e6966ada75074b9a68cef6'
             '84ffd72339c81f196c1db930dac1bc9b9e90d8aadd9f46ba74a169d6f2b9aa73'
             '057dd0a0da51caddd6d8173dcb89a9d9addb9f52333070ce773d500cb0362d93'
             '827c9e6ba79202b6edc2e01efc9ffb74c2eb040599d52d4436e7d2a9eb577d16'
-            '17dfced05f5b0cb32398dadd0691acc2bc458e8c4b0045a781cd5aa6c85f6ecb'
             '9cc57fd4cda9242aa8058a28d2424bd036de2ec3118cc8a90614f676881b2f16')
 
 prepare() {
@@ -87,10 +86,10 @@ build() {
   cd "$pkgname-$pkgver"
   CFLAGS="$CFLAGS -std=c11 -D_POSIX_C_SOURCE=200809L $LDFLAGS" make all
   export FVM_CACHE_PATH="$srcdir/fvm-cache" PUB_CACHE="$srcdir/pub-cache"
-  "$srcdir"/fvm/fvm install "$_flutterver" --fvm-skip-input
-  "$srcdir"/fvm/fvm spawn "$_flutterver" --disable-analytics
+  fvm install "$_flutterver" --fvm-skip-input
+  fvm spawn "$_flutterver" --disable-analytics
   cd desktop
-  "$srcdir"/fvm/fvm spawn "$_flutterver" build linux --release
+  fvm spawn "$_flutterver" build linux --release
   bash tool/bundle_engine.sh build/linux/x64/release/bundle
 }
 
@@ -109,9 +108,9 @@ check() {
   find /usr/bin -maxdepth 1 ! -type d ! -name pactl -exec ln -sf {} "$srcdir"/test-path/ \;
   export FVM_CACHE_PATH="$srcdir/fvm-cache" PUB_CACHE="$srcdir/pub-cache"
   cd ui
-  "$srcdir"/fvm/fvm spawn "$_flutterver" test
+  fvm spawn "$_flutterver" test
   cd ../desktop
-  "$srcdir"/fvm/fvm spawn "$_flutterver" test --concurrency=1
+  fvm spawn "$_flutterver" test --concurrency=1
 }
 
 package() {
