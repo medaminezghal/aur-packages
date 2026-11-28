@@ -16,6 +16,10 @@ run after it is merged.
 - `routine-skip`: the routine adds it, with a comment saying why, when it finds no fix it may apply (a decision left to the owner, rule 8, another maintainer's package), or when two of its fix pushes for the same failure didn't make CI pass. It never touches a PR with this label, and notify-claude.yml doesn't start it for one. The owner hands the PR back by removing the label (with a hint in a comment if useful); the next failed build starts the routine again.
 - `needs-dependency`: the routine adds it, with a comment naming the package and its PR, to a PR that waits for another open PR of this repo to be merged (step D 2). When "Publish to pacman repository" succeeds, notify-claude.yml starts the routine only if some open PR has this label; the routine then runs update-branch only on the labeled PRs whose awaited package that publish run built, and removes the label from them.
 
+## Verified commits
+- Every commit pushed to this repo (by the routine or a chat session) must show as Verified on GitHub. Before the first commit in a clone, run `git config user.name Claude && git config user.email noreply@anthropic.com`; the session's push proxy signs only commits whose author and committer are `Claude <noreply@anthropic.com>`. Never commit as the owner or any other identity.
+- After each push, check `gh api repos/<owner>/<repo>/commits/<sha> --jq .commit.verification.verified` prints `true`. If it doesn't, fix it before anything else: `git commit --amend --no-edit --reset-author` (or the same with `git rebase --exec` for earlier commits of your own branch), then push again.
+
 ## Keeping runs small
 - Save job logs to a file and read only the relevant part (`grep -nE "FAILED|ERROR|error:|==> ERROR" log | head -50`, then the lines around each hit); never print a whole log.
 - Dry-runs re-run only the tests that failed in CI (their node ids from the log), with output redirected to a file and pytest's `-q --tb=short`; CI runs the full suite.
@@ -147,6 +151,7 @@ Determine the Python version Arch currently ships: `curl -s "https://archlinux.o
 - Before pushing a new package or a check() change, dry-run the PKGBUILD's own prepare/build/check (source it in bash with `set -eE`, srcdir set) against a checkout of the tag when feasible.
 
 ## Pre-push checklist (before EVERY push)
+- (0) Commits are authored and committed as `Claude <noreply@anthropic.com>` (Verified commits), and verified after the push.
 - (a) Each dependency was checked against how the source/tests use it, not only against metadata.
 - (b) All markers evaluated and classified (rule 1 a–d) for $ARCH_PY / Linux (Arch's current Python, looked up this run); only class a/b entries removed, class c kept.
 - (c) optdepends contains no test/dev/build-only entries and nothing already in checkdepends (except real tool integrations like a pytest plugin).
