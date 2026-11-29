@@ -1,7 +1,7 @@
 # Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
 
 pkgname=waaiya
-pkgver=0.2.19
+pkgver=0.2.21
 pkgrel=1
 pkgdesc="Removes musical instruments from everything your computer plays and keeps the voice (speech, Quran recitation)"
 arch=('x86_64')
@@ -55,7 +55,7 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "$url/releases/download/$_vision_tag/gender_v2.onnx"
         "$url/releases/download/$_vision_tag/nsfw_marqo_int8.onnx"
         "org.islamicmute.waaiya_desktop.desktop")
-sha256sums=('b82486839630fd3e399f0a22ce9e8bd9cdfabc66a3e6966ada75074b9a68cef6'
+sha256sums=('94a7de71c2cfbde06aa667190c279eb063ac89b7a2409983871b9bc0fe270e35'
             'd3cb83617f8c21f2ec1f7a027560c9443f4346a34f6e324d481d8fcf3a320ed0'
             '43350d1f808ed0f92f7cea0a6c33a378c3c63decd46652750c19ab9183797aea'
             'df8e56bd2ce1cef3e2522293b962cfc8b0edde39a88a82659a30ac577658f939'
