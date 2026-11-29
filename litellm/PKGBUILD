@@ -41,6 +41,7 @@ makedepends=('python-maturin'
              'python-installer')
 optdepends=('python-nemo-switchyard: switchyard'
 
+            'python-litellm-proxy: proxy'
             'python-casbin: proxy'
             'gunicorn: proxy'
             'uvicorn: proxy'
