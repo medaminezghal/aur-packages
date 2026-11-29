@@ -148,7 +148,7 @@ optdepends=('python-nemo-switchyard: switchyard'
             'python-llm-sandbox: proxy-runtime'
             'python-detect-secrets: proxy-runtime')
 provides=("python-${pkgname}")
-options=(!lto !strip)
+options=('!lto' '!strip')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('8a6dd5a69c13ad96d36726db37dda1efc3a3f53cd0ac77f76a87cce9a3caa94e')
 
