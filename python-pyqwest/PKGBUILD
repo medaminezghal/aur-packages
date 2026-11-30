@@ -34,6 +34,7 @@ checkdepends=('python-aiohttp'
               'python-trio'
               'python-trustme'
               'python-uvloop'
+              'python-gevent'
               'python-envoy-server'
               'python-find_libpython'
               'python-yaml')
