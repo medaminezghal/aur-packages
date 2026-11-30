@@ -4,7 +4,7 @@
 
 _name=a2a-sdk
 pkgname=python-$_name
-pkgver=1.3.0
+pkgver=1.4.0
 pkgrel=1
 pkgdesc='A2A Python SDK.'
 arch=('any')
@@ -98,7 +98,7 @@ optdepends=('python-sse-starlette: http-server'
             'python-alembic: all')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "fix-test-task-resubscription.patch")
-sha256sums=('3e7f7b1ffcf6c13ec35c674569123306be7aa067f514c4124868a3ba9ad3ced3'
+sha256sums=('82f295e40a45e4aa5107033851c6913489e7bca323ac72bf56e094b49722816e'
             '364d5d85e977b2815d66ef1b33b47cd2df4773c4b35ec7aa4d492a1588e269f4')
 
 prepare() {
