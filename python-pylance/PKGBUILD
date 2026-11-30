@@ -53,6 +53,8 @@ prepare() {
   cd "${_name#py}-$pkgver"
   # Use the maturin version shipped by Arch
   sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' python/pyproject.toml
+  # Update aws-lc-rs to 1.18.2 (aws-lc-sys 0.46.0), whose build keeps jitterentropy at -O0 with cc >= 1.6, makepkg's CFLAGS otherwise trip its #error
+  cargo update --manifest-path python/Cargo.toml -p aws-lc-rs --precise 1.18.2
   # Build for the generic Arch target instead of forcing Haswell CPUs
   sed -i '/target-cpu=haswell/d' .cargo/config.toml python/.cargo/config.toml
   # Give the index build enough rows to still be running when the progress callback raises, optimized builds finish 1500 rows within one 100 ms callback interval
