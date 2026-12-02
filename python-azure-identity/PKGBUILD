@@ -6,7 +6,7 @@
 _name=azure-identity
 pkgname=python-$_name
 pkgver=1.27.1
-pkgrel=2
+pkgrel=1
 _proxyver=1.0.0-dev.20260521.2
 _assetstag=61e626a4a0
 pkgdesc='Microsoft Azure Identity Client Library for Python'
