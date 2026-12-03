@@ -19,8 +19,7 @@ makedepends=('python-poetry-core'
              'python-installer')
 checkdepends=('python-pytest'
               'python-pytest-asyncio'
-              'python-pytest-xdist'
-              'python-dateutil')
+              'python-pytest-xdist')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('55450fd156d6f716868656a53051533ff030d7a54195812108409485d98b9a06')
 
