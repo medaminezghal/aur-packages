@@ -25,7 +25,6 @@ checkdepends=('python-respx'
               'python-pytest-xdist'
               'python-time-machine'
               'python-dirty-equals'
-              'python-rich'
               'python-httpx-aiohttp'
               'python-aiohttp')
 optdepends=('python-aiohttp: aiohttp'
