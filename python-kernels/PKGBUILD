@@ -26,8 +26,7 @@ checkdepends=('python-mktestdocs'
               'python-apache-tvm-ffi'
               'python-matplotlib'
               'python-numpy'
-              'python-tabulate'
-              'python-sigstore')
+              'python-tabulate')
 optdepends=('python-matplotlib: benchmark'
             'python-numpy: benchmark'
             'python-tabulate: benchmark'
