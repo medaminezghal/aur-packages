@@ -18,8 +18,7 @@ depends=('python'
          'libgcc')
 makedepends=('python-maturin'
              'python-build'
-             'python-installer'
-             'cargo')
+             'python-installer')
 checkdepends=('python-mktestdocs'
               'python-pytest'
               'python-pytest-benchmark'
