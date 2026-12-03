@@ -26,7 +26,8 @@ checkdepends=('python-mktestdocs'
               'python-apache-tvm-ffi'
               'python-matplotlib'
               'python-numpy'
-              'python-tabulate')
+              'python-tabulate'
+              'python-cryptography')
 optdepends=('python-matplotlib: benchmark'
             'python-numpy: benchmark'
             'python-tabulate: benchmark'
@@ -51,6 +52,8 @@ prepare() {
   cd "$_name-$pkgver/$_name"
   # Use the maturin version shipped by Arch
   sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' pyproject.toml
+  # Use httpx2 shipped with huggingface-hub 2 instead of httpx
+  sed -i 's/^import httpx$/import httpx2 as httpx/' tests/test_cli_describe_api.py tests/test_trust_remote_code.py
 }
 
 build() {
