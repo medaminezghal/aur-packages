@@ -11,15 +11,16 @@ license=('Apache-2.0')
 depends=('python'
          'python-aiofiles'
          'python-asyncstdlib'
+         'python-certifi'
          'python-httpx'
          'python-httpx-sse'
          'python-msgpack'
          'python-websockets')
 makedepends=('python-setuptools'
+             'python-wheel'
              'python-setuptools-scm'
              'python-build'
-             'python-installer'
-             'python-wheel')
+             'python-installer')
 checkdepends=('python-pytest'
               'python-pytest-asyncio'
               'python-pytest-mock'
