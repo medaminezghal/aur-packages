@@ -6,7 +6,8 @@ pkgver=1.1.0
 pkgrel=1
 pkgdesc='Python client for fal.ai.'
 arch=('any')
-url='https://github.com/fal-ai/fal/tree/main/projects/fal_client'
+_repo='https://github.com/fal-ai/fal'
+url="$_repo/tree/main/projects/${_name//-/_}"
 license=('Apache-2.0')
 depends=('python'
          'python-aiofiles'
