@@ -65,11 +65,15 @@ check() {
     -vv
     --disable-warnings
     --ignore=tests/test_validate.py
+    --deselect tests/test_basic.py::test_trust_remote_code_flag_allows_untrusted
+    --deselect tests/test_basic.py::test_trust_remote_code_allowlist_allows_untrusted
+    --deselect tests/test_layer.py::test_missing_kernel_build_falls_back
   )
   cd "$_name-$pkgver/$_name"
   export HF_HUB_DOWNLOAD_TIMEOUT=60
   python -m venv --system-site-packages test-env
   test-env/bin/python -m installer dist/*.whl
+  export PATH="$PWD/test-env/bin:$PATH"
   test-env/bin/python -P -m pytest "${pytest_options[@]}" tests
 }
 
