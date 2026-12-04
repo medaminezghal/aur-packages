@@ -26,11 +26,12 @@ checkdepends=('python-pytest'
               'python-pytest-asyncio'
               'python-pytest-mock'
               'python-pillow')
-source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/${_name//-/_}-$pkgver.tar.gz")
-sha256sums=('a1fb1bf7ddb7e73e816a45ca2b59310a9d1bad5e746999e0077a1e3877f3af53')
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/${_name//-/_}_v$pkgver.tar.gz")
+sha256sums=('8f43d0263bfa94039373286dabb2e7bb347a6b62d2b1bd65821fd93bc2174c97')
 
 build() {
-  cd "$srcdir"/${_name//-/_}-$pkgver
+  cd "fal-${_name//-/_}_v$pkgver/projects/${_name//-/_}"
+  export SETUPTOOLS_SCM_PRETEND_VERSION=$pkgver
   python -m build --wheel --no-isolation
 }
 
@@ -39,11 +40,11 @@ check() {
     -vv
     --disable-warnings
   )
-  cd "$srcdir"/${_name//-/_}-$pkgver
+  cd "fal-${_name//-/_}_v$pkgver/projects/${_name//-/_}"
   PYTHONPATH=$PWD/src pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "$srcdir"/${_name//-/_}-$pkgver
+  cd "fal-${_name//-/_}_v$pkgver/projects/${_name//-/_}"
   python -m installer --destdir="$pkgdir" dist/*.whl
 }
