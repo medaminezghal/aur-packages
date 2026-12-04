@@ -29,6 +29,12 @@ checkdepends=('python-pytest'
 source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/${_name//-/_}_v$pkgver.tar.gz")
 sha256sums=('8f43d0263bfa94039373286dabb2e7bb347a6b62d2b1bd65821fd93bc2174c97')
 
+prepare() {
+  cd "fal-${_name//-/_}_v$pkgver/projects/${_name//-/_}"
+  # Use the setuptools-scm version shipped by Arch
+  sed -i '/^requires = /s/"setuptools_scm\[toml\][<>=!~][^"]*"/"setuptools_scm[toml]"/' pyproject.toml
+}
+
 build() {
   cd "fal-${_name//-/_}_v$pkgver/projects/${_name//-/_}"
   export SETUPTOOLS_SCM_PRETEND_VERSION=$pkgver
