@@ -40,6 +40,7 @@ makedepends=('cmake'
              'rocm-toolchain')
 provides=("strumpack=$pkgver")
 conflicts=('strumpack')
+options=('!lto')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         'hss-extract-empty-blocks.patch'
         'deterministic-symmetrize.patch'
