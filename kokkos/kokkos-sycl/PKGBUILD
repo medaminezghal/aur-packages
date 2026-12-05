@@ -16,7 +16,8 @@ depends=('bash'
          'libquadmath'
          'intel-oneapi-compiler-shared-runtime-libs'
          'intel-oneapi-compiler-dpcpp-cpp-runtime-libs'
-         'intel-oneapi-openmp')
+         'intel-oneapi-openmp'
+         'onedpl')
 makedepends=('cmake'
              'intel-oneapi-dpcpp-cpp'
              'procps-ng')
