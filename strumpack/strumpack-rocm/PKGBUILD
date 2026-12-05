@@ -35,6 +35,7 @@ depends=('glibc'
 makedepends=('cmake'
              'gcc-fortran'
              'rocprim'
+             'rocthrust'
              'rocm-llvm'
              'rocm-toolchain')
 provides=("strumpack=$pkgver")
