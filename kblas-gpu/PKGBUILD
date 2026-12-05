@@ -18,14 +18,18 @@ depends=('glibc'
 makedepends=('cmake')
 _tag="sync-${pkgver//./-}"
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/$_tag.tar.gz"
-        'magma-config-paths.patch')
+        'magma-config-paths.patch'
+        'target-sm-architectures.patch')
 sha256sums=('bf469773e0c5c9343267f40095904098d079116b9cfadacc6e8feb3d0a6321ca'
-            'b7b8cccc17ff2d0b6c75bc4f61b6b27c5ded8ecb0faf4363cd3daa0b399774b4')
+            'b7b8cccc17ff2d0b6c75bc4f61b6b27c5ded8ecb0faf4363cd3daa0b399774b4'
+            'b526163b607c7d8f13d4683a8f95cdbd6341f7ee03f92dc479dd0281c1b2469a')
 
 prepare() {
   cd "$_name-$_tag"
   # Look for MAGMA where the build found it in the installed CMake config, since FindMAGMA.cmake doesn't search /opt/cuda/targets/x86_64-linux and find_package(kblasgpu) fails without magma_PREFIX
   patch -Np1 -i ../magma-config-paths.patch
+  # Set TARGET_SM to the lowest architecture built instead of CMAKE_CUDA_ARCHITECTURES, since with "all" the sources' #if (TARGET_SM >= 30) takes it as 0 and stops on "CUDA shuffle is not supported for pre-KEPLER architectures"
+  patch -Np1 -i ../target-sm-architectures.patch
 }
 
 build() {
