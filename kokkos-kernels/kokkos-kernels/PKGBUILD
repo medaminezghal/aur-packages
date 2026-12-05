@@ -22,6 +22,7 @@ depends=('glibc'
 makedepends=('cmake'
              'gcc-fortran')
 checkdepends=('gtest')
+options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('c09527d7f255c24ef285c5cf305f1b04c04a8ada2c1fc139bcb772ad27804012')
 
