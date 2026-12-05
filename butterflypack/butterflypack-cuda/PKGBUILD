@@ -56,7 +56,6 @@ build() {
   cmake --build build
 }
 
-
 package() {
   cd "$_name-$pkgver"
   DESTDIR="$pkgdir" cmake --install build
