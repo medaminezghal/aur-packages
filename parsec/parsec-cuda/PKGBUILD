@@ -42,7 +42,7 @@ source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/$_name-$pkgver.tar.gz"
         'cuda-13.patch'
         'sde-cmake-config.patch'
         'cudart-link-interface.patch')
-sha256sums=('3f5750565b9f673626284dd0ba835dadea3633577fee50ac217baf43a335f2ef'
+sha256sums=('8b2d7a3b556cd382fda2cd6dc326909bea290a4ff87e64025579c9a0f539eb95'
             '602834fbc4ca080af6e31ca942301b89ae0d33089421bc9f9ce70b81d004e170'
             '7d4cbc862015310a4a9831a9275889b13f02ebfd1e1ea008af1ceafd07186f1e'
             '40f836f4246c04a043cee49f371e8f5eb06a55f6ec8c7d9360c7a97a46eff7ca'
