@@ -31,6 +31,7 @@ prepare() {
   rm -r tpls/gtest
   sed -i '/set(GTEST_SOURCE_DIR/,/target_compile_features(kokkoskernels_gtest/c\    find_package(GTest REQUIRED)' CMakeLists.txt
   sed -i 's/TESTONLYLIBS kokkoskernels_gtest/TESTONLYLIBS GTest::gtest/' cmake/kokkoskernels_tribits.cmake
+  sed -i 's|#include "../tpls/gtest/gtest/gtest.h"|#include <gtest/gtest.h>|' test_common/KokkosKernels_TestUtils.hpp
 }
 
 build() {
