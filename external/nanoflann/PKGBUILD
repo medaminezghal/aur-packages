@@ -1,0 +1,35 @@
+# Maintainer: David Wells <drwells.aur at fastmail dot com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+pkgname=nanoflann
+pkgver=2.0.2
+pkgrel=2
+pkgdesc="C++ header-only library for Nearest Neighbor (NN) search with KD-trees"
+arch=('x86_64')
+url="https://github.com/jlblancoc/$pkgname"
+license=('BSD-2-Clause')
+depends=('glibc'
+         'libgcc'
+         'libstdc++')
+makedepends=('cmake'
+             'eigen')
+checkdepends=('gtest')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
+sha256sums=('b1e7c95852576742ba9fd83392f19c1ba25e7ad13252f66b18c294e183feaf1a')
+
+build() {
+  cd "$pkgname-$pkgver"
+  cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DNANOFLANN_BUILD_EXAMPLES=ON -DNANOFLANN_BUILD_TESTS=ON -DNANOFLANN_USE_SYSTEM_GTEST=ON -Wno-dev
+  cmake --build build
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 COPYING -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
