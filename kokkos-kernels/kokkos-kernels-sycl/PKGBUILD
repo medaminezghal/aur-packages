@@ -41,6 +41,8 @@ prepare() {
 build() {
   cd "$_name-$pkgver"
   source /opt/intel/oneapi/setvars.sh
+  mkdir -p "$srcdir/tmp"
+  export TMPDIR="$srcdir/tmp"
   export CXXFLAGS+=" -Xsycl-target-frontend -g0 -gz=zlib"
   cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_CXX_COMPILER=icpx -DBUILD_SHARED_LIBS=ON -DKokkosKernels_ENABLE_TPL_MKL=ON -DKokkosKernels_ENABLE_TPL_CHOLMOD=ON -DCHOLMOD_INCLUDE_DIRS=/usr/include/suitesparse -DKokkosKernels_ENABLE_TPL_SUPERLU=ON -DSUPERLU_INCLUDE_DIRS=/usr/include/superlu -DKokkosKernels_ENABLE_TPL_METIS=ON -DKokkosKernels_INST_FLOAT=ON -DKokkosKernels_INST_COMPLEX_FLOAT=ON -DKokkosKernels_INST_COMPLEX_DOUBLE=ON -DKokkosKernels_INST_OFFSET_SIZE_T=ON -Wno-dev
   cmake --build build
