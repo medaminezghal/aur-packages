@@ -27,6 +27,8 @@ prepare() {
   cd "$pkgname-$pkgver"
   # Remove the bundled Kokkos and Kokkos Kernels, the system ones are used
   rm -rf kokkos kokkos-kernels
+  # Use KokkosKernels::ArithTraits, which replaced Kokkos::ArithTraits in Kokkos Kernels 5 (upstream commit 8bf0240)
+  sed -i -e 's|Kokkos::ArithTraits<|KokkosKernels::ArithTraits<|' -e 's|^#include <cstdlib>|#include "KokkosKernels_ArithTraits.hpp"\n&|' src/Compadre_LinearAlgebra.cpp
   # Build the unit tests with the system gtest instead of the copy bundled with Kokkos
   sed -i '/SET(GTEST_SOURCE_DIR/,/TARGET_COMPILE_FEATURES(compadre_gtest/c\    find_package(GTest REQUIRED)\n    add_library(compadre_gtest INTERFACE)\n    target_link_libraries(compadre_gtest INTERFACE GTest::gtest)' CMakeLists.txt
   # Install the example and test programs to /usr/lib/compadre/examples instead of /usr/bin, where generic names such as UnitTests would land
