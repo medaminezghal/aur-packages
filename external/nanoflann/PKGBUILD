@@ -5,12 +5,9 @@ pkgname=nanoflann
 pkgver=2.0.2
 pkgrel=2
 pkgdesc="C++ header-only library for Nearest Neighbor (NN) search with KD-trees"
-arch=('x86_64')
+arch=('any')
 url="https://github.com/jlblancoc/$pkgname"
 license=('BSD-2-Clause')
-depends=('glibc'
-         'libgcc'
-         'libstdc++')
 makedepends=('cmake'
              'eigen')
 checkdepends=('gtest')
