@@ -1,0 +1,71 @@
+# Maintainer:  Andrew O'Neill <andrew at haunted dot sh>
+# Contributor: Kristof Szalay <krszalay at gmail dot com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+pkgname=adol-c
+_name=ADOL-C
+pkgver=2.7.2
+pkgrel=4
+pkgdesc='Automatic Differentiation of Algorithms written in C/C++'
+arch=('x86_64')
+url="https://github.com/coin-or/$_name"
+license=('EPL-1.0 OR GPL-2.0-or-later')
+depends=('glibc'
+         'libgcc'
+         'libstdc++'
+         'libgomp'
+         'colpack'
+         'boost'
+         'python'
+         'python-numpy')
+makedepends=('swig'
+             'python-setuptools')
+checkdepends=('cmake'
+              'boost-libs')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/releases/$pkgver.tar.gz")
+sha256sums=('701e0856baae91b98397960d5e0a87a549988de9d4002d0e9a56fa08f5455f6e')
+
+prepare() {
+  cd "$_name-releases-$pkgver"
+  # Use the Boost pool allocator without linking Boost.System, since Boost.System is header-only and boost no longer ships libboost_system
+  sed -i -e '/^AX_BOOST_SYSTEM$/d' -e 's/ -a "x\$link_system" = xyes//' configure.ac
+  # Install the Python module into the package instead of the live system
+  sed -i 's/setup.py install --prefix=\${prefix} --only-swig/setup.py install --root=$(DESTDIR) --prefix=${prefix} --only-swig --skip-build/' ADOL-C/swig/Makefile.am
+  # Find the numpy headers through numpy itself, since numpy.distutils was removed in numpy 2
+  sed -i -e 's/^from numpy.distutils import misc_util as np_dist$/import numpy/' -e 's/np_dist.get_numpy_include_dirs()/[numpy.get_include()]/' ADOL-C/swig/setup.py
+  # Link the Python module against the library in /usr/lib instead of /usr/lib64
+  sed -i "s/'lib64'/'lib'/g" ADOL-C/swig/setup.py
+  # Give the Python module the release version, since setuptools rejects the non-PEP 440 version 2.7-trunk
+  sed -i "s/version='2.7-trunk'/version='$pkgver'/" ADOL-C/swig/setup.py
+  # Turn the comparison results into Python booleans, since advanced branching makes adouble comparisons return an active adub instead of a bool
+  sed -i '/int __\(ne\|eq\|le\|ge\|lt\|gt\)__ (const badouble& a) const {/{n;s/return \(.*\);/return (\1).getValue() != 0;/}' ADOL-C/swig/adolc-python.i
+  # Read the value of the traced comparison results in the Boost unit tests, since advanced branching makes adouble comparisons return an active adub instead of a bool
+  sed -i 's/int n = (ad \(.*\) bd);/int n = (ad \1 bd).getValue();/' ADOL-C/boost-test/traceOperatorScalar.cpp
+  # Link the Boost unit tests without libboost_system, which boost no longer ships
+  sed -i 's/ -lboost_system//' ADOL-C/boost-test/CMakeLists.txt
+  autoreconf -fi
+}
+
+build() {
+  cd "$_name-releases-$pkgver"
+  ./configure --prefix=/usr --libdir=/usr/lib --enable-sparse --enable-atrig-erf --enable-advanced-branching --enable-ulong --with-openmp-flag=-fopenmp
+  make
+  cd ADOL-C/swig
+  CXX=g++ CPPFLAGS="-I$PWD/../include" LDFLAGS="-L$PWD/../.libs" python setup.py build --only-swig --lib-prefix=/usr build_py
+}
+
+check() {
+  cd "$_name-releases-$pkgver"
+  make test
+  make DESTDIR="$srcdir/test-install" install
+  cmake -S ADOL-C/boost-test -B build-test -DADOLC_BASE="$srcdir/test-install/usr" -Wno-dev
+  cmake --build build-test
+  LD_LIBRARY_PATH="$srcdir/test-install/usr/lib" build-test/boost-test-adolc
+  cd ADOL-C/swig/examples
+  LD_LIBRARY_PATH="$srcdir/test-install/usr/lib" PYTHONPATH="$(echo "$srcdir"/test-install/usr/lib/python3*/site-packages)" python test.py
+}
+
+package() {
+  cd "$_name-releases-$pkgver"
+  make DESTDIR="$pkgdir" install
+}
