@@ -26,6 +26,8 @@ prepare() {
   sed -i 's/parameter (nquadopt = 1)/parameter (nquadopt = 3)/' toolkit/mathinit.f
   # Read the mathtool data files from /usr/share/arprec instead of the current directory
   sed -i "s,file = '\(const\|quadgs\|quaderf\|quadts\)\.dat',file = '/usr/share/arprec/\1.dat'," toolkit/mathtool.f
+  # Put a character back only after a successful read, since C++11 putback clears eofbit and makes reading numbers that end the input, like "10", fail
+  sed -i 's/s\.putback(ch);/if (s) s.putback(ch);/' src/read.cpp
   autoreconf -fi
 }
 
