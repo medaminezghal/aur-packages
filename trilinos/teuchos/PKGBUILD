@@ -41,6 +41,8 @@ prepare() {
   cp "$srcdir/FindTPLQT.cmake" packages/teuchos/cmake/tpls/FindTPLQT.cmake
   # Use the compiler's built-in __float128 limits, since the quadmath.h FLT128 limits use the Q suffix, which needs GNU extensions that Trilinos turns off with CMAKE_CXX_EXTENSIONS=OFF
   sed -i -E 's/\bFLT128_(EPSILON|MIN|MAX)\b/__FLT128_\1__/g' packages/teuchos/core/src/Teuchos_ScalarTraits.hpp packages/teuchos/numerics/src/Teuchos_Details_Lapack128.cpp
+  # Give each MPI rank its own magistrate checkpoint file in the StackedTimer test, since one rank truncating the shared file while the other reads it through mmap crashes with SIGBUS
+  sed -i 's/"\(magistrate_[a-z_]*\)\.txt"/"\1_" + std::to_string(Teuchos::DefaultComm<int>::getComm()->getRank()) + ".txt"/g' packages/teuchos/comm/test/StackedTimer/stacked_timer.cpp
 }
 
 build() {
