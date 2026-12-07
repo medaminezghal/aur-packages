@@ -70,7 +70,7 @@ check() {
   cd "$_name-releases-$pkgver"
   make test
   make DESTDIR="$srcdir/test-install" install
-  cmake -S ADOL-C/boost-test -B build-test -DADOLC_BASE="$srcdir/test-install/usr" -Wno-dev
+  cmake -S ADOL-C/boost-test -B build-test -DADOLC_BASE="$srcdir/test-install/usr" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -Wno-dev
   cmake --build build-test
   LD_LIBRARY_PATH="$srcdir/test-install/usr/lib" build-test/boost-test-adolc
   cd ADOL-C/swig/examples
