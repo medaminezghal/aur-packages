@@ -22,11 +22,19 @@ makedepends=('swig'
              'python-setuptools')
 checkdepends=('cmake'
               'boost-libs')
-source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/releases/$pkgver.tar.gz")
-sha256sums=('701e0856baae91b98397960d5e0a87a549988de9d4002d0e9a56fa08f5455f6e')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/releases/$pkgver.tar.gz"
+        "ulong-ext-fct-v2.patch"
+        "fov-min-tie.patch")
+sha256sums=('701e0856baae91b98397960d5e0a87a549988de9d4002d0e9a56fa08f5455f6e'
+            '141ec5cce0145cda8b5b6c6f1b185a1c32ecade9d8ee9157a9d40c625a70fc91'
+            '42ad37240423cea4a5363b0056fd997977c4409e384da79ecbd057aab9ae9a1b')
 
 prepare() {
   cd "$_name-releases-$pkgver"
+  # Pass int copies of the input and output sizes to external functions, since --enable-ulong makes the stored sizes 64-bit while the external function interface reads int arrays
+  patch -Np1 -i "$srcdir/ulong-ext-fct-v2.patch"
+  # Step to the next direction only once when fmin/fmax breaks a tie in vector forward mode, since stepping twice compares Taylor coefficients of the neighboring location, and correct the tie expectations in the vector forward tests (both backported from upstream master)
+  patch -Np1 -i "$srcdir/fov-min-tie.patch"
   # Use the Boost pool allocator without linking Boost.System, since Boost.System is header-only and boost no longer ships libboost_system
   sed -i -e '/^AX_BOOST_SYSTEM$/d' -e 's/ -a "x\$link_system" = xyes//' configure.ac
   # Install the Python module into the package instead of the live system
