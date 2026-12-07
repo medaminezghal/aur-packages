@@ -15,11 +15,11 @@ depends=('python'
          'libgomp'
          'kokkos'
          'kokkos-kernels'
-         'openmpi')
+         'openmpi'
+         'nanoflann')
 makedepends=('cmake'
              'nanobind')
 checkdepends=('gtest')
-conflicts=('nanoflann')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('498b7655ef2c121ad8913d1e24c66fbe460abe41184fa4e7ac0dc3805fc3d7e0')
 
@@ -27,6 +27,12 @@ prepare() {
   cd "$pkgname-$pkgver"
   # Remove the bundled Kokkos and Kokkos Kernels, the system ones are used
   rm -rf kokkos kokkos-kernels
+  # Remove the bundled nanoflann, the system one is used
+  rm src/tpl/nanoflann.hpp
+  # Use nanoflann::SearchParameters, which replaced nanoflann::SearchParams in nanoflann 1.5
+  sed -i 's/nanoflann::SearchParams sp;/nanoflann::SearchParameters sp;/' src/Compadre_PointCloudSearch.hpp
+  # Keep size_t as the KD-tree index type, nanoflann 1.5 changed its default to uint32_t
+  sed -i -e 's/L2_Simple_Adaptor<double, PointCloudSearch<view_type> >/L2_Simple_Adaptor<double, PointCloudSearch<view_type>, double, size_t>/' -e 's/PointCloudSearch<view_type>, \([123]\)> tree_type/PointCloudSearch<view_type>, \1, size_t> tree_type/' src/Compadre_PointCloudSearch.hpp
   # Use KokkosKernels::ArithTraits, which replaced Kokkos::ArithTraits in Kokkos Kernels 5 (upstream commit 8bf0240)
   sed -i -e 's|Kokkos::ArithTraits<|KokkosKernels::ArithTraits<|' -e 's|^#include <cstdlib>|#include "KokkosKernels_ArithTraits.hpp"\n&|' src/Compadre_LinearAlgebra.cpp
   # Build the unit tests with the system gtest instead of the copy bundled with Kokkos
