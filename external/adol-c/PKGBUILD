@@ -45,6 +45,10 @@ prepare() {
   sed -i "s/'lib64'/'lib'/g" ADOL-C/swig/setup.py
   # Give the Python module the release version, since setuptools rejects the non-PEP 440 version 2.7-trunk
   sed -i "s/version='2.7-trunk'/version='$pkgver'/" ADOL-C/swig/setup.py
+  # Use the Python 3 names that SWIG mapped the Python 2 integer and string calls to before SWIG 4.3 dropped those mappings
+  sed -i -e 's/PyInt_Check/PyLong_Check/g' -e 's/PyInt_AsLong/PyLong_AsLong/g' -e 's/PyInt_FromLong/PyLong_FromLong/g' -e 's/PyString_Check/PyBytes_Check/g' ADOL-C/swig/numpy.i ADOL-C/swig/pyfragments.swg ADOL-C/swig/pyedfclasses.hpp
+  # Append typemap outputs through SWIG_AppendOutput, since SWIG 4.3 added a third argument to SWIG_Python_AppendOutput
+  sed -i 's/SWIG_Python_AppendOutput(/SWIG_AppendOutput(/g' ADOL-C/swig/numpy.i
   # Turn the comparison results into Python booleans, since advanced branching makes adouble comparisons return an active adub instead of a bool
   sed -i '/int __\(ne\|eq\|le\|ge\|lt\|gt\)__ (const badouble& a) const {/{n;s/return \(.*\);/return (\1).getValue() != 0;/}' ADOL-C/swig/adolc-python.i
   # Read the value of the traced comparison results in the Boost unit tests, since advanced branching makes adouble comparisons return an active adub instead of a bool
