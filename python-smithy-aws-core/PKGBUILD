@@ -18,7 +18,6 @@ makedepends=('python-hatchling'
              'python-installer')
 checkdepends=('python-pytest'
               'python-pytest-asyncio'
-              'python-freezegun'
               'python-smithy-aws-checksums'
               'python-smithy-aws-event-stream'
               'python-smithy-json'
