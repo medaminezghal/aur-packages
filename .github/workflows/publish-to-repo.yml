@@ -66,10 +66,11 @@ jobs:
           if [[ -n "$INPUT_PACKAGE" ]]; then
             dirs=$(tr ' ' '\n' <<< "$INPUT_PACKAGE")
           else
-            # A PKGBUILD moved to another folder without changes (R100) is already in the repository
+            # A PKGBUILD moved to another folder without changes (R100) is already in the repository.
+            # A PKGBUILD renamed with changes also gives its old folder, so the old package name is removed.
             dirs=$(git diff-tree --no-commit-id -r --name-status -M HEAD^1 HEAD \
                      -- '*/PKGBUILD' \
-                   | awk '$1 != "R100" { print $NF }' \
+                   | awk '$1 != "R100" { print $NF } $1 ~ /^R/ && $1 != "R100" { print $2 }' \
                    | sed 's|/PKGBUILD||')
           fi
 
