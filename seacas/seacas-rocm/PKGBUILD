@@ -135,14 +135,15 @@ _package() {
 }
 
 for _arch in "${_gfx[@]}"; do
+  _kokkos_others=$(printf "\n               'kokkos-rocm-%s'" "${_gfx[@]}" | grep -vx "               'kokkos-rocm-$_arch'")
   eval "package_$pkgbase-$_arch() {
     pkgdesc=\"Sandia Engineering Analysis Code Access System: Exodus II, IOSS and mesh tools (with ROCm for ${_arch^^})\"
-    depends+=(\"kokkos-rocm-$_arch\")
+    depends+=('kokkos-rocm')
     provides=(\"seacas=\$pkgver\"
               \"exodusii=\$pkgver\"
               \"seacas-rocm=\$pkgver\")
     conflicts=('seacas'
-               'seacas-rocm')
+               'seacas-rocm'$_kokkos_others)
     _package $_arch
   }"
 done
