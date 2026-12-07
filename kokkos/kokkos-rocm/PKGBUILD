@@ -5,7 +5,6 @@ pkgbase=kokkos-rocm
 _gfx=('gfx906'
       'gfx908'
       'gfx90a'
-      'gfx940'
       'gfx942'
       'gfx942-apu'
       'gfx950'
