@@ -42,6 +42,8 @@ prepare() {
   cd "$_name-py-$pkgver"
   # Use the setuptools version shipped by Arch
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
+  # Give the mocked Google credentials a universe domain (google-auth 2.63 validates it)
+  sed -i '/mocker.patch("google.auth.default", return_value=(mock_creds, "test-project"))/i\    mock_creds.universe_domain = "googleapis.com"' tests/test_auth_profiles.py
 }
 
 build() {
