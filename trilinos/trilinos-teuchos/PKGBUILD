@@ -1,13 +1,13 @@
 # Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
 
-pkgname=teuchos
+pkgname=trilinos-teuchos
 pkgver=17.3.0
 pkgrel=2
 pkgdesc="Common tools for Trilinos: smart pointers, parameter lists, communicators, timers and BLAS/LAPACK wrappers (from Trilinos)"
 arch=('x86_64')
 _name=Trilinos
 _repo="https://github.com/trilinos/$_name"
-url="$_repo/tree/develop/packages/$pkgname"
+url="$_repo/tree/develop/packages/teuchos"
 license=('BSD-3-Clause')
 depends=('glibc'
          'libgcc'
@@ -29,6 +29,9 @@ depends=('glibc'
          'lapack')
 makedepends=('cmake'
              'python')
+provides=('teuchos')
+conflicts=('teuchos')
+replaces=('teuchos')
 _tag=trilinos-release-${pkgver//./-}
 source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$_tag.tar.gz"
         "FindTPLQT.cmake")
@@ -60,7 +63,7 @@ check() {
 package() {
   cd "$_name-$_tag"
   DESTDIR="$pkgdir" cmake --install build
-  install -Dm644 packages/$pkgname/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+  install -Dm644 packages/teuchos/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
   rm -r "$pkgdir"/usr/include/TrilinosConfig.cmake "$pkgdir"/usr/include/Trilinos_version.h "$pkgdir"/usr/lib/cmake/Trilinos
   mv "$pkgdir"/usr/lib/external_packages "$pkgdir"/usr/lib/cmake/Teuchos/
   sed -i 's|/\.\./\.\./external_packages/|/../Teuchos/external_packages/|' "$pkgdir"/usr/lib/cmake/Teuchos*/Teuchos*Config.cmake
