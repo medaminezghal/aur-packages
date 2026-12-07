@@ -1,13 +1,13 @@
 # Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
 
-pkgname=shards
+pkgname=trilinos-shards
 pkgver=17.3.0
 pkgrel=1
 pkgdesc="Cell topology definitions and multi-dimensional array tools for finite element codes (from Trilinos)"
 arch=('x86_64')
 _name=Trilinos
 _repo="https://github.com/trilinos/$_name"
-url="$_repo/tree/develop/packages/$pkgname"
+url="$_repo/tree/develop/packages/shards"
 license=('BSD-3-Clause')
 depends=('glibc'
          'libgcc'
@@ -34,7 +34,7 @@ check() {
 package() {
   cd "$_name-$_tag"
   DESTDIR="$pkgdir" cmake --install build
-  install -Dm644 packages/$pkgname/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+  install -Dm644 packages/shards/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
   rm -r "$pkgdir"/usr/include/TrilinosConfig.cmake "$pkgdir"/usr/include/Trilinos_version.h "$pkgdir"/usr/lib/cmake/Trilinos
   mv "$pkgdir"/usr/lib/external_packages "$pkgdir"/usr/lib/cmake/Shards/
   sed -i 's|/\.\./\.\./external_packages/|/../Shards/external_packages/|' "$pkgdir"/usr/lib/cmake/Shards/ShardsConfig.cmake
