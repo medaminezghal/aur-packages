@@ -22,6 +22,7 @@ makedepends=('python-maturin'
              'clang'
              'git')
 checkdepends=('python-anyio'
+              'python-h2'
               'python-opentelemetry-instrumentation-asgi'
               'python-opentelemetry-proto'
               'python-opentelemetry-sdk'
