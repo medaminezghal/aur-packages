@@ -40,6 +40,8 @@ prepare() {
   cd "$_name-$pkgver"
   # Use the maturin version shipped by Arch
   sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' pyproject.toml
+  # Give the client certs an identity: cryptography >= 51 rejects the empty SubjectAlternativeName trustme builds without one
+  sed -i 's/ca\.issue_cert($/ca.issue_cert("someclient",/' tests/httpclient/conftest.py tests/test_mtls.py tests/test_websockets.py
   cd "$srcdir"/kosoku
   git checkout --quiet "$(git tag -l 'v*' --sort=-v:refname | head -1)"
   # Use the maturin version shipped by Arch
