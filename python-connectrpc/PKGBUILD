@@ -32,7 +32,7 @@ sha256sums=('4371653557e0789ce8e82223a11803fe224f14dbbd94691cc5e4992059de953d')
 prepare() {
   cd "connect-py-$pkgver"
   # Use the uv_build version shipped by Arch
-  sed -i 's/uv_build>=0.13.0,<0.14.0/uv_build/' pyproject.toml example/pyproject.toml protoc-gen-connectrpc/pyproject.toml
+  sed -i '/^requires = /s/"uv_build[<>=!~][^"]*"/"uv_build"/' pyproject.toml example/pyproject.toml protoc-gen-connectrpc/pyproject.toml
 }
 
 build() {
