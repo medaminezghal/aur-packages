@@ -29,13 +29,17 @@ checkdepends=('python-pytest-asyncio'
               'python-pytest-recording'
               'python-tenacity')
 source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$pkgname-v$pkgver.tar.gz"
-        "fix-duplicated-thinking-text.patch")
+        "fix-duplicated-thinking-text.patch"
+        "litellm-1.113-tests.patch")
 sha256sums=('4b9a383900a7427cd39e06755afe16a0a1eefeace4a36e8bd7f3d389ff40e499'
-            '40007b9e2e2557deae751e058df6d0a289aea0721eca29e64f97318beb635474')
+            '40007b9e2e2557deae751e058df6d0a289aea0721eca29e64f97318beb635474'
+            'd87ffcfdf04500dd930e0e528b49047638b2c7684239aa19da43dbf07471152f')
 
 prepare() {
   cd "${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//instrumentation/}"
   patch -Np1 -i "$srcdir"/fix-duplicated-thinking-text.patch
+  # litellm 1.113 reads new attributes set in ResponsesAPIStreamingIterator.__init__, which the test's fake stream skips
+  patch -Np1 -i "$srcdir"/litellm-1.113-tests.patch
 }
 
 build() {
