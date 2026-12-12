@@ -4,7 +4,7 @@ run-name: >-
       && format('{0} (round 1)', github.event.pull_request.title)
       || inputs.pr != ''
       && format('PR #{0}, round {1}', inputs.pr, inputs.round)
-      || format('Build {0}', inputs.package) }}
+      || format('Build {0}, round {1}', inputs.package, inputs.round) }}
 
 on:
   pull_request:
