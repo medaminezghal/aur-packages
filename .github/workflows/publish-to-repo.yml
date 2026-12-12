@@ -43,7 +43,8 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2
+          # The whole history, to compare with main before the push however many commits it has
+          fetch-depth: 0
 
       - name: Setup chroot via paru
         run: |
@@ -60,37 +61,39 @@ jobs:
         id: pkg
         env:
           INPUT_PACKAGE: ${{ inputs.package }}
+          BEFORE: ${{ github.event.before }}
         run: |
           git config --global safe.directory "$GITHUB_WORKSPACE"
 
-          if [[ -n "$INPUT_PACKAGE" ]]; then
-            dirs=$(tr ' ' '\n' <<< "$INPUT_PACKAGE")
-          else
-            # A PKGBUILD moved to another folder without changes (R100) is already in the repository.
-            # A PKGBUILD renamed with changes also gives its old folder, so the old package name is removed.
-            dirs=$(git diff-tree --no-commit-id -r --name-status -M HEAD^1 HEAD \
-                     -- '*/PKGBUILD' \
-                   | awk '$1 != "R100" { print $NF } $1 ~ /^R/ && $1 != "R100" { print $2 }' \
-                   | sed 's|/PKGBUILD||')
-          fi
-
           list=()
           removed=()
-          for dir in $dirs; do
-            if [[ -f "$dir/PKGBUILD" ]]; then
-              list+=("$dir")
-            else
+          if [[ -n "$INPUT_PACKAGE" ]]; then
+            for dir in $INPUT_PACKAGE; do
+              if [[ -f "$dir/PKGBUILD" ]]; then
+                list+=("$dir")
+              else
+                removed+=("$dir")
+              fi
+            done
+          else
+            # Every commit of the push, see the script for what it lists.
+            base=$(.github/scripts/pushed-packages.sh base "$BEFORE")
+            while read -r action dir; do
+              if [[ "$action" == publish ]]; then
+                list+=("$dir")
+                continue
+              fi
               # Deleted from the repository: remove it from the pacman repository too.
               removed+=("$dir")
               # The directory is not always named after the pkgbase, so also read the names
-              # from the deleted PKGBUILD (it is no longer in the checkout, but is in the parent commit).
+              # from the deleted PKGBUILD (it is no longer in the checkout, but is before the push).
               old=$(mktemp -d)
-              if git show "HEAD^1:$dir/PKGBUILD" > "$old/PKGBUILD" 2> /dev/null; then
+              if git show "$base:$dir/PKGBUILD" > "$old/PKGBUILD" 2> /dev/null; then
                 chown -R ab:ab "$old"
                 removed+=($(sudo -u ab -D "$old" bash -c 'source PKGBUILD; echo "${pkgbase:-${pkgname[0]}}" "${pkgname[@]}"' 2> /dev/null || true))
               fi
-            fi
-          done
+            done < <(.github/scripts/pushed-packages.sh repo "$BEFORE")
+          fi
 
           if (( ${#list[@]} == 0 && ${#removed[@]} == 0 )); then
             echo "skip=true" >> "$GITHUB_OUTPUT"
