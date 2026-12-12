@@ -32,10 +32,12 @@ jobs:
 
           # Deleted PKGBUILDs are left out (--diff-filter=d): when a package is moved, the
           # deleted old path (e.g. external/<pkg>) must not be taken for the package.
-          # A PKGBUILD moved to another folder without changes (R100) has nothing new to publish.
+          # A PKGBUILD moved to another folder without changes (R100) has nothing new to publish,
+          # except when it is moved out of external/ (the owner became its maintainer on the AUR):
+          # it was never published to the AUR from here, so it is published now.
           dir=$(git diff-tree --no-commit-id -r --name-status -M --diff-filter=d HEAD^1 HEAD \
                   -- '*/PKGBUILD' \
-                | awk '$1 != "R100" { print $NF }' \
+                | awk '$1 != "R100" || $2 ~ /^external\// { print $NF }' \
                 | head -n1 \
                 | sed 's|/PKGBUILD||')
 
