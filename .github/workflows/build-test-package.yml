@@ -139,7 +139,6 @@ jobs:
           if [[ -n "$CHECK_ID" ]]; then
             id=$CHECK_ID
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$id" \
-              -f status=in_progress -f details_url="$url" \
               -f "output[title]=Round $ROUND of $COUNT" -f "output[summary]=Round $ROUND of $COUNT: $url" > /dev/null
           else
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
@@ -205,13 +204,23 @@ jobs:
               fi
             fi
             next=$((ROUND + 1))
+            title="Round $next of $COUNT"
+            summary="Round $ROUND of $COUNT done ($url), round $next started."
+            # After a rerun of this round, Build Check may be completed already, and a
+            # completed check can't be set back in progress: create a new one, GitHub
+            # goes by the newest.
+            check_id=$CHECK_ID
+            if [[ "$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" -q .status)" == completed ]]; then
+              check_id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+                           -f name="Build Check" -f head_sha="$HEAD_SHA" -f status=in_progress \
+                           -f "output[title]=$title" -f "output[summary]=$summary" -q .id)
+            else
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" \
+                -f "output[title]=$title" -f "output[summary]=$summary" > /dev/null
+            fi
             gh workflow run build-test-package.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH" \
               -f package="$PACKAGE" -f round="$next" -f pr="$PR" -f sha="$SHA" \
-              -f head_sha="$HEAD_SHA" -f check_id="$CHECK_ID" -f runs="$runs" -f failed="$failed"
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" \
-              -f status=in_progress \
-              -f "output[title]=Round $next of $COUNT" \
-              -f "output[summary]=Round $ROUND of $COUNT done ($url), round $next started." > /dev/null
+              -f head_sha="$HEAD_SHA" -f check_id="$check_id" -f runs="$runs" -f failed="$failed"
             echo "Started round $next of $COUNT."
             echo "Round $next of $COUNT started: the next run of this workflow on branch \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
             exit 0
