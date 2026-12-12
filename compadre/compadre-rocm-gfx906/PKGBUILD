@@ -42,6 +42,8 @@ prepare() {
   sed -i -e 's/L2_Simple_Adaptor<double, PointCloudSearch<view_type> >/L2_Simple_Adaptor<double, PointCloudSearch<view_type>, double, size_t>/' -e 's/PointCloudSearch<view_type>, \([123]\)> tree_type/PointCloudSearch<view_type>, \1, size_t> tree_type/' src/Compadre_PointCloudSearch.hpp
   # Use KokkosKernels::ArithTraits, which replaced Kokkos::ArithTraits in Kokkos Kernels 5 (upstream commit 8bf0240)
   sed -i -e 's|Kokkos::ArithTraits<|KokkosKernels::ArithTraits<|' -e 's|^#include <cstdlib>|#include "KokkosKernels_ArithTraits.hpp"\n&|' src/Compadre_LinearAlgebra.cpp
+  # Detect HIP from Kokkos_DEVICES, Kokkos 5 names its HIP target Kokkos::ROCM so the Kokkos::HIP target that compadre looks for never exists
+  sed -i 's/TARGET Kokkos::HIP)/"HIP" IN_LIST Kokkos_DEVICES)/' CMakeLists.txt
   # Install the pycompadre Python module, which upstream only builds in the build tree outside of its pip packaging
   sed -i '/target_link_libraries(_pycompadre PRIVATE compadre)/a\    install(TARGETS _pycompadre LIBRARY DESTINATION "${Python_SITEARCH}/pycompadre")\n    install(FILES pycompadre/__init__.py DESTINATION "${Python_SITEARCH}/pycompadre")' CMakeLists.txt
 }
