@@ -1,0 +1,21 @@
+# Mock package to test re-running failed build jobs: never merge
+pkgname=ci-test-a
+pkgver=2
+pkgrel=1
+pkgdesc="CI test package"
+arch=('any')
+license=('MIT')
+depends=()
+makedepends=('curl')
+
+build() {
+  curl -fsS -H 'Accept: application/vnd.github.raw' 'https://api.github.com/repos/medaminezghal/aur-packages/contents/ci-flag?ref=claude/ci-test-flag' | grep -qx pass
+}
+
+check() {
+  true
+}
+
+package() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/ci-test-a/version-$pkgver"
+}
