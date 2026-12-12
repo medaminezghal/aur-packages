@@ -9,16 +9,12 @@
 #   PKGBUILD changed between the merge base of <base-ref> and HEAD.
 #
 # Prints, and writes to $GITHUB_OUTPUT when set:
-#   round1..round$MAX_ROUNDS  JSON arrays of {"dir": ..., "deps": "<dir> <dir>"},
-#                             deps being every package of the PR it needs, also
-#                             through other packages of the PR.
-# Fails when the packages depend on each other in a cycle, or need more rounds
-# than the workflow has jobs for.
+#   rounds=[[{"dir": ..., "deps": "<dir> <dir>"}, ...], ...]
+#     one array per round, deps being every package of the PR it needs, also
+#     through other packages of the PR. [] when there is nothing to build.
+# Fails when the packages depend on each other in a cycle.
 set -euo pipefail
 
-# As many rounds as the workflow has round jobs.
-workflow=$(dirname "$0")/../workflows/build-test-package.yml
-MAX_ROUNDS=${MAX_ROUNDS:-$(grep -cE '^  round[0-9]+:$' "$workflow")}
 base=${1:?usage: plan-builds.sh <base-ref> [<dir>...]}
 shift
 
@@ -128,20 +124,15 @@ while (( ${#left[@]} > 0 )); do
   left=("${rest[@]}")
 done
 
-if (( r > MAX_ROUNDS )); then
-  echo "::error::The packages need $r build rounds, but build-test-package.yml has $MAX_ROUNDS. Add round jobs to it (see the comment at its top)."
-  exit 1
-fi
-
-for (( i = 1; i <= MAX_ROUNDS; i++ )); do
-  json=$(for dir in "${dirs[@]}"; do
-           if [[ "${round[$dir]:-}" == "$i" ]]; then
-             jq -cn --arg dir "$dir" --arg deps "$(needed "$dir" | xargs)" '{dir: $dir, deps: $deps}'
-           fi
+rounds=$(for (( i = 1; i <= r; i++ )); do
+           for dir in "${dirs[@]}"; do
+             if [[ "${round[$dir]}" == "$i" ]]; then
+               jq -cn --arg dir "$dir" --arg deps "$(needed "$dir" | xargs)" '{dir: $dir, deps: $deps}'
+             fi
+           done | jq -cs .
          done | jq -cs .)
-  echo "round$i=$json"
-  [[ -n "${GITHUB_OUTPUT:-}" ]] && echo "round$i=$json" >> "$GITHUB_OUTPUT"
-done
+echo "rounds=$rounds"
+[[ -n "${GITHUB_OUTPUT:-}" ]] && echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
 
 if (( ${#dirs[@]} == 0 )); then
   echo "No PKGBUILD changes, nothing to build."

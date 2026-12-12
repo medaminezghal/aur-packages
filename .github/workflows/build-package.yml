@@ -10,7 +10,15 @@ on:
         type: string
         required: true
       deps:
-        description: Directories of packages of the same run it needs (space-separated), built in earlier rounds
+        description: Directories of packages of the same PR it needs (space-separated), built in earlier rounds
+        type: string
+        default: ""
+      sha:
+        description: Commit to build
+        type: string
+        required: true
+      runs:
+        description: Runs of the earlier rounds (space-separated), where the deps were built
         type: string
         default: ""
 
@@ -40,6 +48,8 @@ jobs:
         run: pacman -S --noconfirm --needed git sudo devtools github-cli
 
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
 
       - name: Setup chroot via paru
         run: |
@@ -73,26 +83,25 @@ jobs:
       - name: Add pacman repository
         run: .github/scripts/add-pacman-repo.sh
 
-      - name: Find packages built in earlier rounds
-        id: deps
+      - name: Download packages built in earlier rounds
         if: inputs.deps != ''
         env:
           DEPS: ${{ inputs.deps }}
+          RUNS: ${{ inputs.runs }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          names=()
+          mkdir -p /srv/pr-packages
           for dep in $DEPS; do
-            names+=("pkg-$(git rev-parse "HEAD:$dep")")
+            # Named after the directory's contents by the round that built it.
+            name="pkg-$(git rev-parse "HEAD:$dep")"
+            for run in $RUNS; do
+              if gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/$name" 2> /dev/null; then
+                echo "$dep: build of run $run"
+                cp "$RUNNER_TEMP/$name"/* /srv/pr-packages/
+                break
+              fi
+            done
           done
-          # A glob matching each artifact by name, e.g. {pkg-1a2b,pkg-3c4d}
-          printf 'pattern={%s,}\n' "$(IFS=,; echo "${names[*]}")" >> "$GITHUB_OUTPUT"
-
-      - name: Download packages built in earlier rounds
-        if: inputs.deps != ''
-        uses: actions/download-artifact@v5
-        with:
-          pattern: ${{ steps.deps.outputs.pattern }}
-          path: /srv/pr-packages
-          merge-multiple: true
 
       - name: Add packages built in earlier rounds
         if: inputs.deps != ''
@@ -112,13 +121,13 @@ jobs:
               fi
             done < <(sudo -u ab -D "$GITHUB_WORKSPACE/$dep" makepkg --packagelist)
             if $found; then
-              echo "Using $dep from this run"
+              echo "Using $dep from an earlier round"
             else
               missing+=("$dep")
             fi
           done
           if (( ${#missing[@]} > 0 )); then
-            echo "::error::Not built in this run, so ${{ inputs.dir }} can't be built against it: ${missing[*]}. Fix its build first."
+            echo "::error::Not built in an earlier round of this PR, so ${{ inputs.dir }} can't be built against it: ${missing[*]}. Fix its build first."
             exit 1
           fi
 
@@ -181,7 +190,7 @@ jobs:
             const message = `## ${icon} PKGBUILD CI — ${status}
 
             **Package:** \`${pkg}\`
-            *Commit: ${{ github.sha }}*`;
+            *Commit: ${{ inputs.sha }}*`;
 
             core.summary.addRaw(message);
             core.summary.addEOL();

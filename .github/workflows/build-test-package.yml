@@ -1,4 +1,10 @@
 name: Plan and build packages
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+      && format('{0} (round 1)', github.event.pull_request.title)
+      || inputs.pr != ''
+      && format('PR #{0}, round {1}', inputs.pr, inputs.round)
+      || format('Build {0}', inputs.package) }}
 
 on:
   pull_request:
@@ -8,233 +14,222 @@ on:
       package:
         description: Directories of PKGBUILDs (space-separated)
         type: string
-        required: true
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+        default: ""
+      # The inputs below are set only by this workflow, to start the next round.
+      round:
+        description: (internal) Round to build
+        type: string
+        default: "1"
+      pr:
+        description: (internal) PR number
+        type: string
+        default: ""
+      sha:
+        description: (internal) Commit to build
+        type: string
+        default: ""
+      head_sha:
+        description: (internal) Commit that carries Build Check
+        type: string
+        default: ""
+      check_id:
+        description: (internal) Build Check id
+        type: string
+        default: ""
+      runs:
+        description: (internal) Runs of the earlier rounds (space-separated)
+        type: string
+        default: ""
+      failed:
+        description: (internal) A package of an earlier round failed
+        type: string
+        default: "false"
 
 # Every package whose PKGBUILD changed is built in its own job. A package that needs
 # another package of the same PR is built in a later round, against that build
-# (.github/scripts/plan-builds.sh decides the rounds). "Build Check" sums them up.
+# (.github/scripts/plan-builds.sh decides the rounds).
 #
-# GitHub Actions can't add jobs while a run is going, so the rounds are fixed jobs;
-# the planner counts them here and the empty ones are skipped. A PR that needs more
-# rounds than there are fails in "Plan build rounds", saying so. To add round N+1:
-# copy the last roundN job, add its output to plan's outputs and the job to Build
-# Check's needs.
+# GitHub Actions can't add jobs to a running run, so each round is a run of its own:
+# when a round ends, its "Next round" job starts this workflow again, on the PR's
+# branch, for the next round, passing the runs of the earlier rounds, whose builds
+# the next round installs. So a PR can need any number of rounds.
+#
+# Build Check, the check required on main, is not a job: the first round creates it
+# on the PR's head commit, in progress, and the last round completes it. Cancelling
+# a round leaves it in progress until a rerun or a new push. Re-running a round's
+# failed jobs also starts the rounds after it again.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || inputs.pr || github.ref }}-${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}-${{ inputs.round || '1' }}
+  cancel-in-progress: true
+
+env:
+  ROUND: ${{ inputs.round || '1' }}
+  PR: ${{ github.event.pull_request.number || inputs.pr }}
+  SHA: ${{ inputs.sha || github.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+
 jobs:
   plan:
     name: Plan build rounds
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: write
+      checks: write
     outputs:
-      round1: ${{ steps.plan.outputs.round1 }}
-      round2: ${{ steps.plan.outputs.round2 }}
-      round3: ${{ steps.plan.outputs.round3 }}
-      round4: ${{ steps.plan.outputs.round4 }}
-      round5: ${{ steps.plan.outputs.round5 }}
-      round6: ${{ steps.plan.outputs.round6 }}
-      round7: ${{ steps.plan.outputs.round7 }}
-      round8: ${{ steps.plan.outputs.round8 }}
-      round9: ${{ steps.plan.outputs.round9 }}
-      round10: ${{ steps.plan.outputs.round10 }}
+      round: ${{ steps.plan.outputs.round }}
+      count: ${{ steps.plan.outputs.count }}
+      packages: ${{ steps.plan.outputs.packages }}
+      check_id: ${{ steps.check.outputs.id }}
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ env.SHA }}
           fetch-depth: 0
 
       - name: Plan build rounds
         id: plan
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || 'main' }}
           INPUT_PACKAGE: ${{ inputs.package }}
         run: |
-          if [[ -n "$INPUT_PACKAGE" ]]; then
-            read -ra dirs <<< "$INPUT_PACKAGE"
-            .github/scripts/plan-builds.sh HEAD "${dirs[@]}"
-          else
+          if [[ -n "$PR" ]]; then
             git fetch origin "$BASE_REF"
-            .github/scripts/plan-builds.sh "origin/$BASE_REF"
-          fi
-
-  round1:
-    name: Round 1 (${{ matrix.dir }})
-    needs: plan
-    if: needs.plan.outputs.round1 != '[]'
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round1) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  # Later rounds also run when a package of an earlier one failed: only the packages
-  # that need it fail (and say so), the others are still built.
-  round2:
-    name: Round 2 (${{ matrix.dir }})
-    needs: [plan, round1]
-    if: ${{ !cancelled() && needs.plan.outputs.round2 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round2) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round3:
-    name: Round 3 (${{ matrix.dir }})
-    needs: [plan, round2]
-    if: ${{ !cancelled() && needs.plan.outputs.round3 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round3) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round4:
-    name: Round 4 (${{ matrix.dir }})
-    needs: [plan, round3]
-    if: ${{ !cancelled() && needs.plan.outputs.round4 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round4) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round5:
-    name: Round 5 (${{ matrix.dir }})
-    needs: [plan, round4]
-    if: ${{ !cancelled() && needs.plan.outputs.round5 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round5) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round6:
-    name: Round 6 (${{ matrix.dir }})
-    needs: [plan, round5]
-    if: ${{ !cancelled() && needs.plan.outputs.round6 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round6) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round7:
-    name: Round 7 (${{ matrix.dir }})
-    needs: [plan, round6]
-    if: ${{ !cancelled() && needs.plan.outputs.round7 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round7) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round8:
-    name: Round 8 (${{ matrix.dir }})
-    needs: [plan, round7]
-    if: ${{ !cancelled() && needs.plan.outputs.round8 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round8) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round9:
-    name: Round 9 (${{ matrix.dir }})
-    needs: [plan, round8]
-    if: ${{ !cancelled() && needs.plan.outputs.round9 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round9) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  round10:
-    name: Round 10 (${{ matrix.dir }})
-    needs: [plan, round9]
-    if: ${{ !cancelled() && needs.plan.outputs.round10 != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.round10) }}
-    uses: ./.github/workflows/build-package.yml
-    with:
-      dir: ${{ matrix.dir }}
-      deps: ${{ matrix.deps }}
-
-  # The check required on main: passes when every build passed (or there was none).
-  check:
-    name: Build Check
-    needs: [plan, round1, round2, round3, round4, round5, round6, round7, round8, round9, round10]
-    if: always()
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Sum up builds
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          if jq -e 'any(.[]; .result != "success" and .result != "skipped")' <<< "$NEEDS" > /dev/null; then
-            echo "::error::A build failed or was cancelled, see the jobs above."
+            .github/scripts/plan-builds.sh "origin/$BASE_REF" > "$RUNNER_TEMP/plan"
+          elif [[ -n "$INPUT_PACKAGE" ]]; then
+            read -ra dirs <<< "$INPUT_PACKAGE"
+            .github/scripts/plan-builds.sh HEAD "${dirs[@]}" > "$RUNNER_TEMP/plan"
+          else
+            echo "::error::Give the directories of the PKGBUILDs to build."
             exit 1
           fi
+          cat "$RUNNER_TEMP/plan"
+          rounds=$(sed -n 's/^rounds=//p' "$RUNNER_TEMP/plan")
+          count=$(jq length <<< "$rounds")
+          {
+            echo "round=$ROUND"
+            echo "count=$count"
+            echo "packages=$(jq -c --argjson r "$ROUND" '.[$r - 1] // []' <<< "$rounds")"
+          } >> "$GITHUB_OUTPUT"
+          echo "Round $ROUND of $count"
+
+      # A new push starts a new chain: stop the chains of the PR's older commits.
+      - name: Cancel older chains
+        if: env.ROUND == '1' && env.PR != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for status in queued in_progress waiting; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-test-package.yml/runs?branch=$BRANCH&status=$status&per_page=100" \
+              -q ".workflow_runs[] | select(.head_sha != \"$HEAD_SHA\") | .id"
+          done | sort -u | while read -r id; do
+            echo "Cancelling run $id"
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
+          done
+
+      - name: Start Build Check
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ID: ${{ inputs.check_id }}
+          COUNT: ${{ steps.plan.outputs.count }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ -n "$CHECK_ID" ]]; then
+            id=$CHECK_ID
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$id" \
+              -f status=in_progress -f details_url="$url" \
+              -f "output[title]=Round $ROUND of $COUNT" -f "output[summary]=Round $ROUND of $COUNT: $url" > /dev/null
+          else
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+                   -f name="Build Check" -f head_sha="$HEAD_SHA" -f status=in_progress \
+                   -f details_url="$url" \
+                   -f "output[title]=Round $ROUND of $COUNT" -f "output[summary]=Round $ROUND of $COUNT: $url" -q .id)
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Round ${{ needs.plan.outputs.round }} (${{ matrix.dir }})
+    needs: plan
+    if: needs.plan.outputs.packages != '[]'
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.packages) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+      sha: ${{ inputs.sha || github.sha }}
+      runs: ${{ inputs.runs }}
+
+  # Starts the next round, also when a package of this one failed: only the packages
+  # that need it fail (and say so), the others are still built. After the last round,
+  # completes Build Check.
+  next:
+    name: Next round
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      checks: write
+      pull-requests: read
+    steps:
+      - name: Start the next round or complete Build Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ needs.plan.outputs.count }}
+          CHECK_ID: ${{ needs.plan.outputs.check_id }}
+          BUILD: ${{ needs.build.result }}
+          FAILED: ${{ inputs.failed || 'false' }}
+          RUNS: ${{ inputs.runs }}
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          failed=$FAILED
+          [[ "$BUILD" == success || "$BUILD" == skipped ]] || failed=true
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          runs=$(xargs <<< "$RUNS $GITHUB_RUN_ID")
+
+          if (( ROUND < COUNT )); then
+            if [[ -n "$PR" ]]; then
+              head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" -q .head.sha)
+              if [[ "$head" != "$HEAD_SHA" ]]; then
+                echo "The PR has newer commits, their build replaces this one."
+                exit 0
+              fi
+            fi
+            next=$((ROUND + 1))
+            gh workflow run build-test-package.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH" \
+              -f package="$PACKAGE" -f round="$next" -f pr="$PR" -f sha="$SHA" \
+              -f head_sha="$HEAD_SHA" -f check_id="$CHECK_ID" -f runs="$runs" -f failed="$failed"
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" \
+              -f status=in_progress \
+              -f "output[title]=Round $next of $COUNT" \
+              -f "output[summary]=Round $ROUND of $COUNT done ($url), round $next started." > /dev/null
+            echo "Started round $next of $COUNT."
+            echo "Round $next of $COUNT started: the next run of this workflow on branch \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if $failed; then
+            conclusion=failure
+            title="A build failed"
+          else
+            conclusion=success
+            title="Every build passed"
+          fi
+          summary="$title. Runs of the $COUNT round(s):"
+          for id in $runs; do
+            summary+=$'\n'"- $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+          done
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" \
+            -f status=completed -f conclusion="$conclusion" -f details_url="$url" \
+            -f "output[title]=$title" -f "output[summary]=$summary" > /dev/null
+          echo "Build Check: $conclusion"
+          echo "$summary" >> "$GITHUB_STEP_SUMMARY"
