@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: Directory of PKGBUILD
+        description: Directories of PKGBUILDs (space-separated)
         type: string
         required: true
 
@@ -14,156 +14,121 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  REPO_NAME: aur-packages
-  RELEASE_TAG: repo
-
+# Every package whose PKGBUILD changed is built in its own job. A package that needs
+# another package of the same PR is built in a later round, against that build
+# (.github/scripts/plan-builds.sh decides the rounds). "Build Check" sums them up.
 jobs:
-  build:
-    name: Build Check
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
-    container:
-      image: ghcr.io/greyltc-org/archlinux-aur:paru
-      options: --privileged --cgroupns=host
-      volumes:
-        - /etc/machine-id:/etc/machine-id:ro
-        - /run/dbus:/run/dbus
-
+    outputs:
+      round1: ${{ steps.plan.outputs.round1 }}
+      round2: ${{ steps.plan.outputs.round2 }}
+      round3: ${{ steps.plan.outputs.round3 }}
+      round4: ${{ steps.plan.outputs.round4 }}
     steps:
-      - name: Update system
-        run: pacman -Syu --noconfirm
-
-      - name: Install base tools
-        run: pacman -S --noconfirm --needed git sudo devtools github-cli
-
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - name: Setup chroot via paru
+      - name: Plan build rounds
+        id: plan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          INPUT_PACKAGE: ${{ inputs.package }}
+          # One more round needs one more roundN job below, and in Build Check's needs.
+          MAX_ROUNDS: 4
         run: |
-          sed -i -E 's/^#(Chroot)/\1/' /etc/paru.conf
-          # for systemd-nspawn
-          echo 'ab ALL=(ALL:ALL) NOPASSWD: ALL' >> /etc/sudoers
-          # ab is a system user (UID 969); makechrootpkg gives builduser ab's UID, and a system user
-          # created while installing -I packages can take the same UID, breaking sudo in the chroot
-          groupmod -g 1001 ab
-          usermod -u 1001 -g 1001 ab
-          chown -R ab /var/cache/makepkg/pkg /var/cache/foreign-pkg
-
-      - name: Fetch base branch
-        if: '!inputs.package'
-        run: |
-          git config --global safe.directory "$GITHUB_WORKSPACE"
-          git fetch origin ${{ github.base_ref }}
-
-      - name: Find changed package
-        id: pkg
-        if: '!inputs.package'
-        run: |
-          # A PKGBUILD moved to another folder without changes (R100) needs no new build
-          dir=$(git diff --name-status -M "origin/${{ github.base_ref }}...HEAD" \
-                  -- '*/PKGBUILD' \
-                | awk '$1 != "R100" { print $NF }' \
-                | head -n1 \
-                | sed 's|/PKGBUILD||')
-
-          if [[ -z "$dir" ]]; then
-            echo "No PKGBUILD changes, skipping build."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [[ -n "$INPUT_PACKAGE" ]]; then
+            read -ra dirs <<< "$INPUT_PACKAGE"
+            .github/scripts/plan-builds.sh HEAD "${dirs[@]}"
+          else
+            git fetch origin "$BASE_REF"
+            .github/scripts/plan-builds.sh "origin/$BASE_REF"
           fi
 
-          if [[ ! -f "$dir/PKGBUILD" ]]; then
-            echo "PKGBUILD deleted — skipping build check."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
+  round1:
+    name: Round 1 (${{ matrix.dir }})
+    needs: plan
+    if: needs.plan.outputs.round1 != '[]'
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round1) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  # Later rounds also run when a package of an earlier one failed: only the packages
+  # that need it fail (and say so), the others are still built.
+  round2:
+    name: Round 2 (${{ matrix.dir }})
+    needs: [plan, round1]
+    if: ${{ !cancelled() && needs.plan.outputs.round2 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round2) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round3:
+    name: Round 3 (${{ matrix.dir }})
+    needs: [plan, round2]
+    if: ${{ !cancelled() && needs.plan.outputs.round3 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round3) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round4:
+    name: Round 4 (${{ matrix.dir }})
+    needs: [plan, round3]
+    if: ${{ !cancelled() && needs.plan.outputs.round4 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round4) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  # The check required on main: passes when every build passed (or there was none).
+  check:
+    name: Build Check
+    needs: [plan, round1, round2, round3, round4]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Sum up builds
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if jq -e 'any(.[]; .result != "success" and .result != "skipped")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::A build failed or was cancelled, see the jobs above."
+            exit 1
           fi
-
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
-          echo "Package to build: $dir"
-
-      - name: Wait for pacman repository updates
-        if: steps.pkg.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          while :; do
-            if ! pending=$(gh run list -R "$GITHUB_REPOSITORY" \
-                             --workflow publish-to-repo.yml --limit 100 \
-                             --json status \
-                             -q '[.[] | select(.status != "completed")] | length'); then
-              echo "::warning::Could not query publish-to-repo runs, not waiting."
-              break
-            fi
-            [[ "$pending" == 0 ]] && break
-            echo "$pending repository update(s) running or queued, waiting..."
-            sleep 30
-          done
-
-      - name: Add pacman repository
-        if: steps.pkg.outputs.skip != 'true'
-        run: .github/scripts/add-pacman-repo.sh
-
-      - name: Build & Test package
-        if: steps.pkg.outputs.skip != 'true'
-        env:
-          PKG: ${{ inputs.package || steps.pkg.outputs.dir }}
-        run: |
-          chown -R ab:ab "$GITHUB_WORKSPACE"
-          sudo -u ab -D "$GITHUB_WORKSPACE/$PKG" paru -B . --noconfirm
-
-      - name: Collect built packages
-        id: built
-        if: steps.pkg.outputs.skip != 'true'
-        env:
-          PKG: ${{ inputs.package || steps.pkg.outputs.dir }}
-        run: |
-          git config --global safe.directory "$GITHUB_WORKSPACE"
-          mkdir -p built-packages
-          sudo -u ab -D "$GITHUB_WORKSPACE/$PKG" makepkg --packagelist \
-            | while read -r file; do
-                # --packagelist also lists a debug package that is not built for arch=any
-                if [[ -f "$file" ]]; then
-                  # Artifacts can't hold ':' (epoch); the repository stores the same '_' name.
-                  base=$(basename "$file")
-                  cp "$file" "built-packages/${base//:/_}"
-                fi
-              done
-          ls built-packages
-
-          # Named after the package directory's contents, so the publish workflow finds it
-          # for the same PKGBUILD however the PR is merged.
-          echo "name=pkg-$(git rev-parse "HEAD:$PKG")" >> "$GITHUB_OUTPUT"
-
-      - name: Upload built packages
-        if: steps.pkg.outputs.skip != 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.built.outputs.name }}
-          path: built-packages
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Write result summary
-        if: always()
-        uses: actions/github-script@v8
-        env:
-          PKG: ${{ inputs.package || steps.pkg.outputs.dir }}
-        with:
-          script: |
-            const success = '${{ job.status }}' === 'success';
-            const pkg     = process.env.PKG || 'unknown';
-            const icon    = success ? '✅' : '❌';
-            const status  = success ? 'Build and tests passed' : 'Build or tests failed';
-            const message = `## ${icon} PKGBUILD CI — ${status}
-
-            **Package:** \`${pkg}\`
-            *Commit: ${{ github.sha }}*`;
-
-            core.summary.addRaw(message);
-            core.summary.addEOL();
-            await core.summary.write();

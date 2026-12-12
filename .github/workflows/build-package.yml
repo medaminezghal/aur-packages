@@ -1,0 +1,179 @@
+name: Build one package
+
+# Called by build-test-package.yml for each package folder of a build round.
+
+on:
+  workflow_call:
+    inputs:
+      dir:
+        description: Directory of the PKGBUILD
+        type: string
+        required: true
+      deps:
+        description: Directories of packages of the same run it needs (space-separated), built in earlier rounds
+        type: string
+        default: ""
+
+env:
+  REPO_NAME: aur-packages
+  RELEASE_TAG: repo
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    container:
+      image: ghcr.io/greyltc-org/archlinux-aur:paru
+      options: --privileged --cgroupns=host
+      volumes:
+        - /etc/machine-id:/etc/machine-id:ro
+        - /run/dbus:/run/dbus
+
+    steps:
+      - name: Update system
+        run: pacman -Syu --noconfirm
+
+      - name: Install base tools
+        run: pacman -S --noconfirm --needed git sudo devtools github-cli
+
+      - uses: actions/checkout@v5
+
+      - name: Setup chroot via paru
+        run: |
+          git config --global safe.directory "$GITHUB_WORKSPACE"
+          sed -i -E 's/^#(Chroot)/\1/' /etc/paru.conf
+          # for systemd-nspawn
+          echo 'ab ALL=(ALL:ALL) NOPASSWD: ALL' >> /etc/sudoers
+          # ab is a system user (UID 969); makechrootpkg gives builduser ab's UID, and a system user
+          # created while installing -I packages can take the same UID, breaking sudo in the chroot
+          groupmod -g 1001 ab
+          usermod -u 1001 -g 1001 ab
+          chown -R ab /var/cache/makepkg/pkg /var/cache/foreign-pkg
+
+      - name: Wait for pacman repository updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while :; do
+            if ! pending=$(gh run list -R "$GITHUB_REPOSITORY" \
+                             --workflow publish-to-repo.yml --limit 100 \
+                             --json status \
+                             -q '[.[] | select(.status != "completed")] | length'); then
+              echo "::warning::Could not query publish-to-repo runs, not waiting."
+              break
+            fi
+            [[ "$pending" == 0 ]] && break
+            echo "$pending repository update(s) running or queued, waiting..."
+            sleep 30
+          done
+
+      - name: Add pacman repository
+        run: .github/scripts/add-pacman-repo.sh
+
+      - name: Find packages built in earlier rounds
+        id: deps
+        if: inputs.deps != ''
+        env:
+          DEPS: ${{ inputs.deps }}
+        run: |
+          names=()
+          for dep in $DEPS; do
+            names+=("pkg-$(git rev-parse "HEAD:$dep")")
+          done
+          # A glob matching each artifact by name, e.g. {pkg-1a2b,pkg-3c4d}
+          printf 'pattern={%s,}\n' "$(IFS=,; echo "${names[*]}")" >> "$GITHUB_OUTPUT"
+
+      - name: Download packages built in earlier rounds
+        if: inputs.deps != ''
+        uses: actions/download-artifact@v5
+        with:
+          pattern: ${{ steps.deps.outputs.pattern }}
+          path: /srv/pr-packages
+
+      - name: Add packages built in earlier rounds
+        if: inputs.deps != ''
+        env:
+          DEPS: ${{ inputs.deps }}
+        run: |
+          missing=()
+          for dep in $DEPS; do
+            name="pkg-$(git rev-parse "HEAD:$dep")"
+            if compgen -G "/srv/pr-packages/$name/*.pkg.tar.*" > /dev/null; then
+              echo "Using $dep from this run ($name)"
+            else
+              missing+=("$dep")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Not built in this run, so ${{ inputs.dir }} can't be built against it: ${missing[*]}. Fix its build first."
+            exit 1
+          fi
+
+          # A local repository listed before every other one, so these builds are used
+          # instead of the older versions in the pacman repository. arch-nspawn makes
+          # file:// repositories available inside the build chroot.
+          mv /srv/pr-packages/*/*.pkg.tar.* /srv/pr-packages/
+          repo-add -q /srv/pr-packages/pr-packages.db.tar.gz /srv/pr-packages/*.pkg.tar.*
+          sed -i '0,/^\[core\]/s//[pr-packages]\nSigLevel = Optional TrustAll\nServer = file:\/\/\/srv\/pr-packages\n\n[core]/' /etc/pacman.conf
+          grep -q '^\[pr-packages\]' /etc/pacman.conf || { echo "::error::Could not add the pr-packages repository"; exit 1; }
+          pacman -Sy --noconfirm
+          pacman -Sl pr-packages
+
+      - name: Build & Test package
+        env:
+          PKG: ${{ inputs.dir }}
+        run: |
+          chown -R ab:ab "$GITHUB_WORKSPACE"
+          sudo -u ab -D "$GITHUB_WORKSPACE/$PKG" paru -B . --noconfirm
+
+      - name: Collect built packages
+        id: built
+        env:
+          PKG: ${{ inputs.dir }}
+        run: |
+          mkdir -p built-packages
+          sudo -u ab -D "$GITHUB_WORKSPACE/$PKG" makepkg --packagelist \
+            | while read -r file; do
+                # --packagelist also lists a debug package that is not built for arch=any
+                if [[ -f "$file" ]]; then
+                  # Artifacts can't hold ':' (epoch); the repository stores the same '_' name.
+                  base=$(basename "$file")
+                  cp "$file" "built-packages/${base//:/_}"
+                fi
+              done
+          ls built-packages
+
+          # Named after the package directory's contents, so the publish workflow finds it
+          # for the same PKGBUILD however the PR is merged, and later rounds find it.
+          echo "name=pkg-$(git rev-parse "HEAD:$PKG")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload built packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.built.outputs.name }}
+          path: built-packages
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Write result summary
+        if: always()
+        uses: actions/github-script@v8
+        env:
+          PKG: ${{ inputs.dir }}
+        with:
+          script: |
+            const success = '${{ job.status }}' === 'success';
+            const pkg     = process.env.PKG || 'unknown';
+            const icon    = success ? '✅' : '❌';
+            const status  = success ? 'Build and tests passed' : 'Build or tests failed';
+            const message = `## ${icon} PKGBUILD CI — ${status}
+
+            **Package:** \`${pkg}\`
+            *Commit: ${{ github.sha }}*`;
+
+            core.summary.addRaw(message);
+            core.summary.addEOL();
+            await core.summary.write();
