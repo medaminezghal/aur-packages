@@ -1,0 +1,21 @@
+# Mock package to test chained build rounds: never merge
+pkgname=ci-chain-x
+pkgver=1
+pkgrel=1
+pkgdesc="CI test package"
+arch=('any')
+license=('MIT')
+depends=()
+makedepends=('curl')
+
+build() {
+  true
+}
+
+check() {
+  true
+}
+
+package() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/ci-chain-x/built"
+}

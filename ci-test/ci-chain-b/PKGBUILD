@@ -1,0 +1,21 @@
+# Mock package to test chained build rounds: never merge
+pkgname=ci-chain-b
+pkgver=1
+pkgrel=1
+pkgdesc="CI test package"
+arch=('any')
+license=('MIT')
+depends=(ci-chain-a)
+makedepends=('curl')
+
+build() {
+  curl -fsS -H 'Accept: application/vnd.github.raw' 'https://api.github.com/repos/medaminezghal/aur-packages/contents/ci-flag?ref=claude/ci-test-flag' | grep -qx pass
+}
+
+check() {
+  test -f /usr/share/ci-chain-a/built
+}
+
+package() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/ci-chain-b/built"
+}
