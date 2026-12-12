@@ -8,7 +8,7 @@ pkgbase=${_name,,}
 pkgname=("$pkgbase"
          'python-ceed')
 pkgver=1.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Code for Efficient Extensible Discretizations"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -32,13 +32,18 @@ prepare() {
   sed -i "/'OPT=\$(MARCHFLAG)/d" setup.py
   # Use the setuptools version shipped by Arch
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
+  # The build configuration saved in libceed.so (CFLAGS, CPPFLAGS, ...) has $srcdir in it, so map it to the debug source directory like -ffile-prefix-map does for the debug info
+  sed -i '/^$(OBJDIR)\/interface\/ceed-config.o:/s|\\n$(v) = $($(v))|\\n$(v) = $(subst '"$srcdir"','"${DBGSRCDIR:-/usr/src/debug}/$pkgbase"',$($(v)))|' Makefile
+  # The default JiT source root of the installed library comes from includedir, which is the wheel's build directory for python-ceed; CEED_JIT_SOURCE_ROOT_INSTALL is set in build() to where python-ceed installs its headers
+  sed -i 's|^\($(OBJDIR)/interface/ceed-jit-source-root-install.o : CPPFLAGS += -DCEED_JIT_SOURCE_ROOT_DEFAULT="\\"$(abspath \)$(includedir))|\1$(or $(CEED_JIT_SOURCE_ROOT_INSTALL),$(includedir)))|' Makefile
+  # ceed-jit-source-root-install.o is removed in package_libceed() because python-ceed's make install builds it first with its own root, and make install for libceed would reuse it instead of building it with /usr/include
 }
 
 build() {
   cd "$_name-$pkgver"
   make configure prefix=/usr OPENMP=1 OPT="-O2 -march=x86-64 -mtune=generic -ffp-contract=fast -fopenmp-simd" XSMM_DIR=/usr CFLAGS="$CFLAGS -ffp-contract=fast -fPIC -std=c11 -MMD -MP" CXXFLAGS="$CXXFLAGS -ffp-contract=fast -fPIC -std=c++11 -MMD -MP" FFLAGS="$FFLAGS -ffp-contract=fast -fPIC -cpp -MMD -MP"
   make
-  python -m build --wheel --no-isolation
+  CEED_JIT_SOURCE_ROOT_INSTALL="$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')/libceed/include" python -m build --wheel --no-isolation
 }
 
 check() {
@@ -54,6 +59,7 @@ package_libceed() {
            'libxsmm')
   provides=('libceed.so')
   cd "$_name-$pkgver"
+  rm -f build/interface/ceed-jit-source-root-install.o
   make DESTDIR="$pkgdir" prefix=/usr install
   install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
 }
