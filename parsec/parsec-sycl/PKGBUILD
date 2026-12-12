@@ -64,11 +64,13 @@ prepare() {
   sed -i 's/^int parsec_device_level_zero_one_profiling_stream_per_gpu_stream;/extern &/' parsec/mca/device/level_zero/device_level_zero_internal.h
   # LEVEL_ZERO_ROOT_DIR=/usr is passed to cmake because the pkg-config fallback of Findlevel-zero.cmake hands find_library() the path of libze_loader.so as a search directory and never finds it
   # SYCL_INCLUDE_DIR is passed to cmake because FindDPCPP.cmake only looks for sycl.hpp in include/ and include/sycl/CL/, and oneAPI ships it in include/sycl/
+  # LIBRARY_PATH from setvars.sh is unset before cmake, or gfortran reports its versioned oneAPI directories as implicit link directories and PaRSEC exports them as -L flags in parsec.pc and PaRSECTargets.cmake, which break at the next oneAPI update
 }
 
 build() {
   cd "$_name-$_name-$pkgver"
   source /opt/intel/oneapi/setvars.sh
+  unset LIBRARY_PATH
   cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DBUILD_SHARED_LIBS=ON -DPARSEC_DIST_WITH_MPI=ON -DPARSEC_GPU_WITH_LEVEL_ZERO=ON -DLEVEL_ZERO_ROOT_DIR=/usr -DSYCL_INCLUDE_DIR="$CMPLR_ROOT/include/sycl" -DPARSEC_GPU_WITH_OPENCL=OFF -DPARSEC_PROF_TRACE=ON -DPARSEC_PROF_TRACE_SYSTEM="PaRSEC Binary Tracing Format" -DPARSEC_PROF_PINS=ON -DPARSEC_PROF_GRAPHER=ON -DPARSEC_PROF_TRACE_SCHEDULING_EVENTS=ON -DPARSEC_PROF_TRACE_ACTIVE_ARENA_SET=ON -DPARSEC_PROF_TRACE_PTG_INTERNAL_INIT=ON -DPARSEC_PROF_RUSAGE_EU=ON -DBUILD_TESTING=OFF -DPARSEC_GPU_WITH_CUDA=OFF -DPARSEC_GPU_WITH_HIP=OFF -Wno-dev
   cmake --build build
 }
