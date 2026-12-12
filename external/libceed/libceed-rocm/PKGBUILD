@@ -18,7 +18,7 @@ _gfx=('gfx906'
       'gfx1201')
 pkgname=libceed-rocm
 pkgver=1.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Code for Efficient Extensible Discretizations (with ROCm)"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -45,6 +45,8 @@ prepare() {
   # MAGMA is detected as the HIP build by looking for hipblas in nm -g, which finds no symbols in the stripped libmagma.so of magma-hip, so it was taken for a CUDA MAGMA and the /gpu/hip/magma backends were left out; nm -gD reads the dynamic symbols
   sed -i 's/^\(  MAGMA_ARCH=$(shell nm -g\) /\1D /' Makefile
   # HIPCCFLAGS is passed with one --offload-arch per GPU, because HIP_ARCH only takes one; hipcc only builds backends/hip-ref/kernels/hip-ref-vector.hip.cpp, the other HIP kernels are compiled at runtime with hipRTC for the GPU in use
+  # The build configuration saved in libceed.so (CFLAGS, CPPFLAGS, ...) has $srcdir in it, so map it to the debug source directory like -ffile-prefix-map does for the debug info
+  sed -i '/^$(OBJDIR)\/interface\/ceed-config.o:/s|\\n$(v) = $($(v))|\\n$(v) = $(subst '"$srcdir"','"${DBGSRCDIR:-/usr/src/debug}/$pkgbase"',$($(v)))|' Makefile
 }
 
 build() {
