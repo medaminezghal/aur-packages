@@ -6,7 +6,7 @@
 _name=libCEED
 pkgname=libceed-cuda
 pkgver=1.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Code for Efficient Extensible Discretizations (with CUDA)"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -14,7 +14,6 @@ license=('BSD-2-Clause')
 depends=('glibc'
          'libgcc'
          'libstdc++'
-         'libgomp'
          'libxsmm'
          'cuda'
          'magma-cuda')
