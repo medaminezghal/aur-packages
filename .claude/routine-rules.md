@@ -18,7 +18,7 @@ run after it is merged.
 
 ## PRs with several packages
 - A release of a project folder (e.g. kokkos-kernels and its GPU variants) comes as ONE bot PR, `bump/<project>-<pkgver>` titled `<project>: Update to version <pkgver>`, that bumps every package of the folder in one commit. A single package keeps `bump/<pkgname>-<pkgver>`.
-- The build check builds every changed package in its own job, named `Round <n> (<dir>) / Build`; `Build Check` only sums them up. A package that needs another package of the same PR is built in a later round, against that build. Read the log of each failed `Round` job, not of `Build Check`.
+- The build check builds every changed package in its own job, named `Round <n> (<dir>) / Build and check in clean chroot`, in the workflow `Plan and build packages`; `Build Check` only sums them up. A package that needs another package of the same PR is built in a later round, against that build. Read the log of each failed `Round` job, not of `Build Check`.
 - A later-round job that fails with "Not built in this run, so <dir> can't be built against it: <dep>" has nothing to fix itself: fix `<dep>`, and it is built again with it.
 - Fix each failing package in its own commits on the same PR (`<pkgname>: Fix tests`, `<pkgname>: Fix dependencies`, with pkgrel+1 for that package only), never split the PR, and leave the packages whose job passed untouched.
 

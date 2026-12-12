@@ -1,4 +1,4 @@
-name: Build and check in clean chroot
+name: Plan and build packages
 
 on:
   pull_request:
@@ -17,9 +17,15 @@ concurrency:
 # Every package whose PKGBUILD changed is built in its own job. A package that needs
 # another package of the same PR is built in a later round, against that build
 # (.github/scripts/plan-builds.sh decides the rounds). "Build Check" sums them up.
+#
+# GitHub Actions can't add jobs while a run is going, so the rounds are fixed jobs;
+# the planner counts them here and the empty ones are skipped. A PR that needs more
+# rounds than there are fails in "Plan build rounds", saying so. To add round N+1:
+# copy the last roundN job, add its output to plan's outputs and the job to Build
+# Check's needs.
 jobs:
   plan:
-    name: Plan
+    name: Plan build rounds
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,6 +34,12 @@ jobs:
       round2: ${{ steps.plan.outputs.round2 }}
       round3: ${{ steps.plan.outputs.round3 }}
       round4: ${{ steps.plan.outputs.round4 }}
+      round5: ${{ steps.plan.outputs.round5 }}
+      round6: ${{ steps.plan.outputs.round6 }}
+      round7: ${{ steps.plan.outputs.round7 }}
+      round8: ${{ steps.plan.outputs.round8 }}
+      round9: ${{ steps.plan.outputs.round9 }}
+      round10: ${{ steps.plan.outputs.round10 }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -38,8 +50,6 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           INPUT_PACKAGE: ${{ inputs.package }}
-          # One more round needs one more roundN job below, and in Build Check's needs.
-          MAX_ROUNDS: 4
         run: |
           if [[ -n "$INPUT_PACKAGE" ]]; then
             read -ra dirs <<< "$INPUT_PACKAGE"
@@ -115,10 +125,106 @@ jobs:
       dir: ${{ matrix.dir }}
       deps: ${{ matrix.deps }}
 
+  round5:
+    name: Round 5 (${{ matrix.dir }})
+    needs: [plan, round4]
+    if: ${{ !cancelled() && needs.plan.outputs.round5 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round5) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round6:
+    name: Round 6 (${{ matrix.dir }})
+    needs: [plan, round5]
+    if: ${{ !cancelled() && needs.plan.outputs.round6 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round6) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round7:
+    name: Round 7 (${{ matrix.dir }})
+    needs: [plan, round6]
+    if: ${{ !cancelled() && needs.plan.outputs.round7 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round7) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round8:
+    name: Round 8 (${{ matrix.dir }})
+    needs: [plan, round7]
+    if: ${{ !cancelled() && needs.plan.outputs.round8 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round8) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round9:
+    name: Round 9 (${{ matrix.dir }})
+    needs: [plan, round8]
+    if: ${{ !cancelled() && needs.plan.outputs.round9 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round9) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
+  round10:
+    name: Round 10 (${{ matrix.dir }})
+    needs: [plan, round9]
+    if: ${{ !cancelled() && needs.plan.outputs.round10 != '[]' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.round10) }}
+    uses: ./.github/workflows/build-package.yml
+    with:
+      dir: ${{ matrix.dir }}
+      deps: ${{ matrix.deps }}
+
   # The check required on main: passes when every build passed (or there was none).
   check:
     name: Build Check
-    needs: [plan, round1, round2, round3, round4]
+    needs: [plan, round1, round2, round3, round4, round5, round6, round7, round8, round9, round10]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}

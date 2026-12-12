@@ -1,4 +1,4 @@
-name: Build one package
+name: Build and check in clean chroot
 
 # Called by build-test-package.yml for each package folder of a build round.
 
@@ -20,7 +20,7 @@ env:
 
 jobs:
   build:
-    name: Build
+    name: Build and check in clean chroot
     runs-on: ubuntu-latest
     permissions:
       contents: read

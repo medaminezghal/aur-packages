@@ -16,7 +16,9 @@
 # than the workflow has jobs for.
 set -euo pipefail
 
-MAX_ROUNDS=${MAX_ROUNDS:-4}
+# As many rounds as the workflow has round jobs.
+workflow=$(dirname "$0")/../workflows/build-test-package.yml
+MAX_ROUNDS=${MAX_ROUNDS:-$(grep -cE '^  round[0-9]+:$' "$workflow")}
 base=${1:?usage: plan-builds.sh <base-ref> [<dir>...]}
 shift
 
@@ -127,7 +129,7 @@ while (( ${#left[@]} > 0 )); do
 done
 
 if (( r > MAX_ROUNDS )); then
-  echo "::error::The packages need $r build rounds, but build-test-package.yml has $MAX_ROUNDS. Add round jobs to it."
+  echo "::error::The packages need $r build rounds, but build-test-package.yml has $MAX_ROUNDS. Add round jobs to it (see the comment at its top)."
   exit 1
 fi
 
