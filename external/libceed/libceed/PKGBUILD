@@ -8,7 +8,7 @@ pkgbase=${_name,,}
 pkgname=("$pkgbase"
          'python-ceed')
 pkgver=1.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Code for Efficient Extensible Discretizations"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -28,13 +28,15 @@ prepare() {
   cd "$_name-$pkgver"
   # Don't compile libCEED twice for python-ceed
   sed -i '/always-make/d' setup.py
+  # Use the OPT saved by make configure for python-ceed, instead of setup.py's default with -march=native
+  sed -i "/'OPT=\$(MARCHFLAG)/d" setup.py
   # Use the setuptools version shipped by Arch
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
 }
 
 build() {
   cd "$_name-$pkgver"
-  make configure prefix=/usr OPENMP=1 XSMM_DIR=/usr CFLAGS="$CFLAGS -ffp-contract=fast -fPIC -std=c11 -MMD -MP" CXXFLAGS="$CXXFLAGS -ffp-contract=fast -fPIC -std=c++11 -MMD -MP" FFLAGS="$FFLAGS -ffp-contract=fast -fPIC -cpp -MMD -MP"
+  make configure prefix=/usr OPENMP=1 OPT="-O2 -march=x86-64 -mtune=generic -ffp-contract=fast -fopenmp-simd" XSMM_DIR=/usr CFLAGS="$CFLAGS -ffp-contract=fast -fPIC -std=c11 -MMD -MP" CXXFLAGS="$CXXFLAGS -ffp-contract=fast -fPIC -std=c++11 -MMD -MP" FFLAGS="$FFLAGS -ffp-contract=fast -fPIC -cpp -MMD -MP"
   make
   python -m build --wheel --no-isolation
 }
