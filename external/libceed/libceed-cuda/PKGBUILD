@@ -6,7 +6,7 @@
 _name=libCEED
 pkgname=libceed-cuda
 pkgver=1.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Code for Efficient Extensible Discretizations (with CUDA)"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -24,6 +24,12 @@ provides=("libceed=$pkgver"
 conflicts=('libceed')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('d38f14d01344ce4e4a0d61aa18d6ca73492e4c25c19624b40155667a16fee080')
+
+prepare() {
+  cd "$_name-$pkgver"
+  # The build configuration saved in libceed.so (CFLAGS, CPPFLAGS, ...) has $srcdir in it, so map it to the debug source directory like -ffile-prefix-map does for the debug info
+  sed -i '/^$(OBJDIR)\/interface\/ceed-config.o:/s|\\n$(v) = $($(v))|\\n$(v) = $(subst '"$srcdir"','"${DBGSRCDIR:-/usr/src/debug}/$pkgbase"',$($(v)))|' Makefile
+}
 
 build() {
   cd "$_name-$pkgver"
