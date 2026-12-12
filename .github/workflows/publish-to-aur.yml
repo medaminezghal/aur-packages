@@ -7,12 +7,43 @@ on:
       - "**/PKGBUILD"
 
 jobs:
+  find:
+    name: Find changed packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      dirs: ${{ steps.find.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The whole history, to compare with main before the push however many commits it has
+          fetch-depth: 0
+
+      - name: Find changed packages
+        id: find
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Every commit of the push; external/ folders, deleted PKGBUILDs and unchanged
+          # moves are left out (see the script). A deleted package is handled on the AUR by hand.
+          dirs=$(.github/scripts/pushed-packages.sh aur "$BEFORE" | jq -Rnc '[inputs]')
+          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
+          echo "Packages to push to the AUR: $dirs"
+
+  # One job per package, so a failed push can be re-run alone.
   publish:
-    name: Push to AUR
+    name: Push ${{ matrix.dir }} to AUR
+    needs: find
+    if: needs.find.outputs.dirs != '[]'
     runs-on: ubuntu-latest
     container:
       image: archlinux:base-devel
       options: --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.find.outputs.dirs) }}
 
     steps:
       - name: Update system
@@ -23,53 +54,31 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
-      - name: Find changed package
+      - name: Read package
         id: pkg
+        env:
+          BEFORE: ${{ github.event.before }}
+          DIR: ${{ matrix.dir }}
         run: |
           git config --global safe.directory "$GITHUB_WORKSPACE"
 
-          # Deleted PKGBUILDs are left out (--diff-filter=d): when a package is moved, the
-          # deleted old path (e.g. external/<pkg>) must not be taken for the package.
-          # A PKGBUILD moved to another folder without changes (R100) has nothing new to publish,
-          # except when it is moved out of external/ (the owner became its maintainer on the AUR):
-          # it was never published to the AUR from here, so it is published now.
-          dir=$(git diff-tree --no-commit-id -r --name-status -M --diff-filter=d HEAD^1 HEAD \
-                  -- '*/PKGBUILD' \
-                | awk '$1 != "R100" || $2 ~ /^external\// { print $NF }' \
-                | head -n1 \
-                | sed 's|/PKGBUILD||')
-
-          if [[ -z "$dir" ]]; then
-            echo "PKGBUILD deleted — skipping AUR publish. Handle deletion manually on AUR."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Folders in external/ hold dependencies maintained by others on the AUR:
-          # they are published to the pacman repository only.
-          if [[ "$dir" == external/* ]]; then
-            echo "$dir is published to the pacman repository only, skipping AUR publish."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          pkgname=$(bash -c "source $dir/PKGBUILD && echo \$pkgbase")
+          pkgname=$(bash -c "source $DIR/PKGBUILD && echo \$pkgbase")
           if [[ -z "$pkgname" ]]; then
-            pkgname=$(bash -c "source $dir/PKGBUILD && echo \$pkgname")
+            pkgname=$(bash -c "source $DIR/PKGBUILD && echo \$pkgname")
           fi
-          pkgver=$(bash -c "source $dir/PKGBUILD && echo \$pkgver")
+          pkgver=$(bash -c "source $DIR/PKGBUILD && echo \$pkgver")
 
           [[ -n "$pkgname" ]] || { echo "::error::Could not read pkgname from PKGBUILD"; exit 1; }
 
-          echo "dir=$dir"         >> "$GITHUB_OUTPUT"
+          echo "dir=$DIR"         >> "$GITHUB_OUTPUT"
           echo "pkgname=$pkgname" >> "$GITHUB_OUTPUT"
           echo "pkgver=$pkgver"   >> "$GITHUB_OUTPUT"
-          echo "Package: $pkgname $pkgver (dir: $dir)"
+          echo "base=$(.github/scripts/pushed-packages.sh base "$BEFORE")" >> "$GITHUB_OUTPUT"
+          echo "Package: $pkgname $pkgver (dir: $DIR)"
 
       - name: Setup SSH
-        if: steps.pkg.outputs.skip != 'true'
         run: |
           mkdir -p /root/.ssh
           chmod 700 /root/.ssh
@@ -90,7 +99,6 @@ jobs:
           ssh-add /root/.ssh/aur <<< "${{ secrets.PASSPHRASE }}"
 
       - name: Setup GPG
-        if: steps.pkg.outputs.skip != 'true'
         run: |
           mkdir -p /root/.gnupg
           chmod 700 /root/.gnupg
@@ -124,27 +132,26 @@ jobs:
           echo "GPG key imported: $fingerprint"
 
       - name: Setup git identity
-        if: steps.pkg.outputs.skip != 'true'
         run: |
           git config --global user.name  "Mohamed Amine Zghal"
           git config --global user.email "medaminezghal@outlook.com"
           git config --global safe.directory "$GITHUB_WORKSPACE"
 
       - name: Generate .SRCINFO
-        if: steps.pkg.outputs.skip != 'true'
         run: |
           useradd -m srcbuilder
           chown -R srcbuilder:srcbuilder "$GITHUB_WORKSPACE/${{ steps.pkg.outputs.dir }}"
           sudo -u srcbuilder bash -c "cd \"$GITHUB_WORKSPACE/${{ steps.pkg.outputs.dir }}\" && makepkg --printsrcinfo > .SRCINFO"
 
       - name: Push to AUR
-        if: steps.pkg.outputs.skip != 'true'
         run: |
           pkgname="${{ steps.pkg.outputs.pkgname }}"
           pkgver="${{ steps.pkg.outputs.pkgver }}"
           dir="$GITHUB_WORKSPACE/${{ steps.pkg.outputs.dir }}"
           aur_dir="/tmp/aur-$pkgname"
-          commit_msg=$(git log -1 --pretty=%s | sed 's/^[^:]*: //')
+          # The last commit of the push that changed this package, e.g. "Update to version 1.2"
+          commit_msg=$(git log -1 --format=%s "${{ steps.pkg.outputs.base }}..HEAD" -- "${{ matrix.dir }}")
+          commit_msg=$(sed 's/^[^:]*: //' <<< "${commit_msg:-$(git log -1 --format=%s)}")
 
           git -c init.defaultBranch=master clone "ssh://aur@aur.archlinux.org/${pkgname}.git" "$aur_dir"
           git config --global safe.directory "$aur_dir"
