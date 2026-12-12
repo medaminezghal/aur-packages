@@ -92,17 +92,27 @@ jobs:
         with:
           pattern: ${{ steps.deps.outputs.pattern }}
           path: /srv/pr-packages
+          merge-multiple: true
 
       - name: Add packages built in earlier rounds
         if: inputs.deps != ''
         env:
           DEPS: ${{ inputs.deps }}
         run: |
+          chown -R ab:ab "$GITHUB_WORKSPACE"
           missing=()
           for dep in $DEPS; do
-            name="pkg-$(git rev-parse "HEAD:$dep")"
-            if compgen -G "/srv/pr-packages/$name/*.pkg.tar.*" > /dev/null; then
-              echo "Using $dep from this run ($name)"
+            # Every package file its PKGBUILD makes (a debug package may be missing)
+            found=true
+            while read -r file; do
+              base=$(basename "$file")
+              base=${base//:/_}
+              if [[ ! -f "/srv/pr-packages/$base" && "$base" != *-debug-* ]]; then
+                found=false
+              fi
+            done < <(sudo -u ab -D "$GITHUB_WORKSPACE/$dep" makepkg --packagelist)
+            if $found; then
+              echo "Using $dep from this run"
             else
               missing+=("$dep")
             fi
@@ -115,7 +125,6 @@ jobs:
           # A local repository listed before every other one, so these builds are used
           # instead of the older versions in the pacman repository. arch-nspawn makes
           # file:// repositories available inside the build chroot.
-          mv /srv/pr-packages/*/*.pkg.tar.* /srv/pr-packages/
           repo-add -q /srv/pr-packages/pr-packages.db.tar.gz /srv/pr-packages/*.pkg.tar.*
           sed -i '0,/^\[core\]/s//[pr-packages]\nSigLevel = Optional TrustAll\nServer = file:\/\/\/srv\/pr-packages\n\n[core]/' /etc/pacman.conf
           grep -q '^\[pr-packages\]' /etc/pacman.conf || { echo "::error::Could not add the pr-packages repository"; exit 1; }
