@@ -15,7 +15,7 @@ jobs:
       pull-requests: read
       issues: read
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/build-test-package.yml' && github.event.workflow_run.conclusion == 'failure') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/plan-and-build-packages.yml' && github.event.workflow_run.conclusion == 'failure') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Publish to AUR' && github.event.workflow_run.conclusion == 'failure') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Publish to pacman repository' && github.event.workflow_run.conclusion == 'success') ||
       (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'aur-release-bumper[bot]')
@@ -39,7 +39,7 @@ jobs:
           fire=true
           if [ "$EVENT" = "pull_request" ]; then
             TEXT="New bot PR #$PR_NUM: $PR_TITLE"
-          elif [ "$WF_PATH" = ".github/workflows/build-test-package.yml" ]; then
+          elif [ "$WF_PATH" = ".github/workflows/plan-and-build-packages.yml" ]; then
             pr="$WF_PR"
             [ -n "$pr" ] || pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$WF_BRANCH" --jq '.[0].number // empty')
             if [ -z "$pr" ]; then

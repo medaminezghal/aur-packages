@@ -121,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for status in queued in_progress waiting; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-test-package.yml/runs?branch=$BRANCH&status=$status&per_page=100" \
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/plan-and-build-packages.yml/runs?branch=$BRANCH&status=$status&per_page=100" \
               -q ".workflow_runs[] | select(.head_sha != \"$HEAD_SHA\") | .id"
           done | sort -u | while read -r id; do
             echo "Cancelling run $id"
@@ -159,7 +159,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.packages) }}
-    uses: ./.github/workflows/build-package.yml
+    uses: ./.github/workflows/build-and-check-in-clean-chroot.yml
     with:
       dir: ${{ matrix.dir }}
       deps: ${{ matrix.deps }}
@@ -218,7 +218,7 @@ jobs:
               gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" \
                 -f "output[title]=$title" -f "output[summary]=$summary" > /dev/null
             fi
-            gh workflow run build-test-package.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH" \
+            gh workflow run plan-and-build-packages.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH" \
               -f package="$PACKAGE" -f round="$next" -f pr="$PR" -f sha="$SHA" \
               -f head_sha="$HEAD_SHA" -f check_id="$check_id" -f runs="$runs" -f failed="$failed"
             echo "Started round $next of $COUNT."

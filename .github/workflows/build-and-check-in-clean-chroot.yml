@@ -1,6 +1,6 @@
 name: Build and check in clean chroot
 
-# Called by build-test-package.yml for each package folder of a build round.
+# Called by plan-and-build-packages.yml for each package folder of a build round.
 
 on:
   workflow_call:
