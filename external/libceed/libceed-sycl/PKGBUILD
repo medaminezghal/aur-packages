@@ -35,6 +35,7 @@ prepare() {
   sed -i 's/CeedBasisGetCollocatedGrad(basis,/CeedBasisGetCollocatedGrad1D(basis,/' backends/sycl-shared/ceed-sycl-shared-basis.sycl.cpp
   # SYCLCXX=icpx and SYCL_FLAG are passed to make because the Makefile only adds -fsycl for the oneAPI C compiler and compiles the SYCL backends with $(CXX) by default, while the C and Fortran parts are built with gcc like libceed
   # -ffat-lto-objects is added because libceed.so is linked by icpx, which can't read the slim LTO objects gcc writes with makepkg's -flto=auto and would leave out all of libCEED's C code
+  # setvars.sh is sourced with --force in package() because makepkg runs package() in the environment of build(), where setvars.sh refuses to run again and returns an error; make install relinks libceed.so with icpx
 }
 
 build() {
@@ -46,7 +47,7 @@ build() {
 
 package() {
   cd "$_name-$pkgver"
-  source /opt/intel/oneapi/setvars.sh
+  source /opt/intel/oneapi/setvars.sh --force
   make DESTDIR="$pkgdir" prefix=/usr SYCLCXX=icpx SYCL_FLAG="-fsycl -fno-sycl-id-queries-fit-in-int" install
   install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
 }
