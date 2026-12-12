@@ -1,0 +1,20 @@
+# Mock package to test the build check rounds: never merge
+pkgname=ci-test-c
+pkgver=1
+pkgrel=1
+pkgdesc="CI test package"
+arch=('any')
+license=('MIT')
+depends=()
+
+build() {
+  true
+}
+
+check() {
+  true
+}
+
+package() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/ci-test-c/version-$pkgver"
+}
