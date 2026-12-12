@@ -6,7 +6,7 @@
 _name=libCEED
 pkgname=libceed-sycl
 pkgver=1.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Code for Efficient Extensible Discretizations (with SYCL)"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -36,6 +36,8 @@ prepare() {
   # SYCLCXX=icpx and SYCL_FLAG are passed to make because the Makefile only adds -fsycl for the oneAPI C compiler and compiles the SYCL backends with $(CXX) by default, while the C and Fortran parts are built with gcc like libceed
   # -ffat-lto-objects is added because libceed.so is linked by icpx, which can't read the slim LTO objects gcc writes with makepkg's -flto=auto and would leave out all of libCEED's C code
   # setvars.sh is sourced with --force in package() because makepkg runs package() in the environment of build(), where setvars.sh refuses to run again and returns an error; make install relinks libceed.so with icpx
+  # The build configuration saved in libceed.so (CFLAGS, CPPFLAGS, ...) has $srcdir in it, so map it to the debug source directory like -ffile-prefix-map does for the debug info
+  sed -i '/^$(OBJDIR)\/interface\/ceed-config.o:/s|\\n$(v) = $($(v))|\\n$(v) = $(subst '"$srcdir"','"${DBGSRCDIR:-/usr/src/debug}/$pkgbase"',$($(v)))|' Makefile
 }
 
 build() {
