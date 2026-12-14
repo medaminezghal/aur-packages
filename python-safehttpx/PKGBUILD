@@ -19,12 +19,12 @@ source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/$_nam
 sha256sums=('8aab988fd2b3b2a8b996d963d2a5050dce3577eaf181e284446f32bcb66d7784')
 
 build() {
-  cd "$srcdir"/$_name-$pkgver
+  cd "$_name-$pkgver"
   python -m build --wheel --no-isolation
 }
 
 check() {
-  cd "$srcdir"/$_name-$pkgver
+  cd "$_name-$pkgver"
   local pytest_options=(
     -vv
     --disable-warnings
@@ -33,6 +33,6 @@ check() {
 }
 
 package() {
-  cd "$srcdir"/$_name-$pkgver
+  cd "$_name-$pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
 }
