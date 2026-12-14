@@ -18,7 +18,6 @@ depends=('python'
 makedepends=('python-hatchling'
              'python-build'
              'python-installer'
-             'python-wheel'
              'git')
 checkdepends=('python-opentelemetry-sdk'
               'python-httpx'
@@ -27,7 +26,35 @@ checkdepends=('python-opentelemetry-sdk'
               'python-pytest'
               'python-pytest-asyncio'
               'python-pydantic'
-              'python-fastapi')
+              'python-fastapi'
+              'python-cloudevents'
+              'python-langgraph'
+              'python-ulid'
+              'python-msgpack'
+              'python-strands-agents'
+              'python-openai'
+              'python-langchain-core'
+              'python-boto3'
+              'python-azure-storage-blob'
+              'python-azure-identity'
+              'python-psycopg'
+              'python-pinecone'
+              'python-azure-search-documents')
+optdepends=('uvicorn: fastapi'
+
+            'python-langchain: langgraph'
+
+            'python-unstructured: rag-unstructured'
+            'python-docx: rag-unstructured'
+            'python-markdown: rag-unstructured'
+            'python-google-cloud-vision: rag-unstructured'
+            'python-pdf2image: rag-unstructured'
+            'python-pdfminer: rag-unstructured'
+            'python-pi-heif: rag-unstructured'
+            'python-pikepdf: rag-unstructured'
+            'python-pypdf: rag-unstructured'
+            'python-unstructured-inference: rag-unstructured'
+            'python-unstructured-pytesseract: rag-unstructured')
 source=("$_name::git+$url.git#tag=v$pkgver")
 sha256sums=('76bdf32b577de7ec2447a7877c7fd118a8a45bc6ddda164e9708c7d493788040')
 
