@@ -18,7 +18,7 @@ makedepends=('python-maturin'
              'git')
 checkdepends=('python-hypothesis'
               'python-pytest')
-options=(!strip lto)
+options=('!strip' 'lto')
 source=("$_name::git+$url.git#tag=python-v$pkgver"
         "git+https://github.com/json-schema-org/JSON-Schema-Test-Suite#commit=5b0ee16")
 sha256sums=('c6b892c668e07329ebcdc12083bda41d2e9714b6dd6dd4d469c79e5100ae4661'
