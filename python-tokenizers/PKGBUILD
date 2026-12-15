@@ -27,8 +27,8 @@ sha256sums=('5c1a69a4fcee9e776827a6f576da8c79ca97bc8ff720f1f35102c39334c80749')
 
 prepare() {
   cd "$_name-$pkgver/bindings/python"
-  # Remove the benchmark suite (dropped upstream after 0.23.3), its data isn't fetched by make test-data
-  rm tests/test_benchmarks.py
+  # Use the maturin version shipped by Arch
+  sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' pyproject.toml
 }
 
 build() {
