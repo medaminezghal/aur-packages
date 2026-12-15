@@ -81,7 +81,7 @@ source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/$_name@$pkgver.tar.gz"
         'httpx2.patch'
         'mcp-v2.patch')
 sha256sums=('2eb41cd09646457a3cbe5a5a250ff9c110ebffca063cb2b72e2b5f26d26903ca'
-            'af9e93365e5837c24738ce795c8bebef11281b29360e1cddc2563ab1bd28a770'
+            'cfa65ed893e4d453e540f55b594de8861f12c803abeb6393dd8785f1854c491a'
             'd280a15c450272f41a2224aafeec46ade2aaf278905686d787bbd2664dd56544')
 
 prepare(){

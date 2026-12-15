@@ -480,7 +480,7 @@ index c6f3ad7..e24ceac 100644
 -import httpx
 +import httpx2
  import markupsafe
- import orjson
+ import meteorjson
  from fastapi import (
 @@ -217,12 +217,12 @@ templates = Jinja2Templates(directory=STATIC_TEMPLATE_LIB)
  templates.env.filters["toorjson"] = toorjson
@@ -594,7 +594,7 @@ index bd123b2..2cddfc4 100644
  import gradio_client.utils as client_utils
 -import httpx
 +import httpx2
- import orjson
+ import meteorjson
  from gradio_client.documentation import document
  from gradio_client.exceptions import AppError
 @@ -636,10 +636,10 @@ def download_if_url(article: str) -> str:
