@@ -2,7 +2,7 @@
 
 _name=aws_sdk_transcribe_streaming
 pkgname=python-$_name
-pkgver=0.14.0
+pkgver=0.15.0
 pkgrel=1
 pkgdesc='aws_sdk_transcribe_streaming client.'
 arch=('any')
@@ -28,7 +28,7 @@ checkdepends=('python-boto3'
               'python-awscrt')
 optdepends=('python-awscrt: awscrt')
 source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/$_name-$pkgver.tar.gz")
-sha256sums=('736a09f6b0696788da43088321768e51a57f83b73a7f7e8ba0b55e9d95bd5bb6')
+sha256sums=('a83fc211ebc926ec513842edf0d7246dbfc5ef6d8d49e0520c559ebf5aba08fe')
 
 build() {
   cd "$_name-$pkgver"
