@@ -286,6 +286,8 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         'sarvam-tests.patch'
         'outdated-tests.patch'
         "$_name2-$_name2ver.tar.gz::https://github.com/livekit/$_name2/archive/refs/tags/v$_name2ver.tar.gz")
+source_x86_64=("https://files.pythonhosted.org/packages/f3/51/32a05c87589d5bfc01f91f3120ed0499d12977430c916df34b8e2312ec29/livekit_plugins_ai_coustics-$_name2ver-cp310-abi3-manylinux_2_28_x86_64.whl")
+source_aarch64=("https://files.pythonhosted.org/packages/87/3e/a313d9fc12fbc7a3d48757ce1730d526e8d3957f38acf207f973b97555fb/livekit_plugins_ai_coustics-$_name2ver-cp310-abi3-manylinux_2_28_aarch64.whl")
 sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             '1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3'
             'a420326dbf4f37675bf14ae260fff776aee428ced887fc97e0936c36b96589f6'
@@ -296,6 +298,8 @@ sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             '99e85f9efc023212b4b8f786dd2bbb8269d5738d6d93235746af73c462f12efb'
             '9228df5e8535325e1cd94f77fd1daf86f480b0b225626ef8fcb8b5f9e3edf4b7'
             '3941b9c346fd7f3174c3f264d1800882d946f22f52e80cf46df0f8faaff1642a')
+sha256sums_x86_64=('694d8e3596c68c7938469a3f1482343b028780fc141b4a6b032ea974ef4bf8a2')
+sha256sums_aarch64=('03656423ebba00c2a4de7f4d8f02eada0285d67adc54935eac5611ab505986f5')
 
 prepare(){
   cd "${_name0//livekit-/}-$_name0-$pkgver"
@@ -325,6 +329,7 @@ prepare(){
   rm -f tests/test_token_mode_e2e.py
   # Use the setuptools version shipped by Arch
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' "$srcdir"/$_name2-$_name2ver/pyproject.toml
+  cp -f "$srcdir"/livekit/plugins/ai_coustics/libplugins_ai_coustics_uniffi.so "$srcdir"/$_name2-$_name2ver/src/livekit/plugins/ai_coustics/libplugins_ai_coustics_uniffi.so
 }
 
 build() {
@@ -351,10 +356,6 @@ check() {
     --deselect tests/test_room.py::TestWaitForAgent
     --deselect tests/test_plugin_cerebras.py
     --deselect tests/test_plugin_sarvam_stt_live.py
-    --deselect tests/test_amd.py::test_outbound_call_setup
-    --deselect tests/test_amd.py::test_twilio_connector_call_enters_amd_after_the_answer
-    --deselect tests/test_amd.py::test_voicemail_keeps_call_open_until_amd_finishes
-    --deselect tests/test_amd.py::test_human_can_end_call_after_amd
   )
   cd "${_name0//livekit-/}-$_name0-$pkgver"
   python -m venv --system-site-packages test-env
