@@ -123,6 +123,7 @@ depends=('python'
          'python-opentelemetry-api'
          'python-opentelemetry-sdk'
          'python-opentelemetry-exporter-otlp'
+         'python-opentelemetry-instrumentation-logging'
          'python-prometheus_client'
          'python-openai'
          'python-httpx2'
@@ -285,6 +286,7 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         'speechify-api-5.patch'
         'sarvam-tests.patch'
         'outdated-tests.patch'
+        'opentelemetry-sdk-1.46.patch'
         "$_name2-$_name2ver.tar.gz::https://github.com/livekit/$_name2/archive/refs/tags/v$_name2ver.tar.gz")
 source_x86_64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-x86_64-unknown-linux-gnu.zip")
 source_aarch64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-aarch64-unknown-linux-gnu.zip")
@@ -297,6 +299,7 @@ sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             'c2170b90ec228d1fa5277bb6a3ab2beb296622c4333ad450bd788f30164747ed'
             '99e85f9efc023212b4b8f786dd2bbb8269d5738d6d93235746af73c462f12efb'
             '9228df5e8535325e1cd94f77fd1daf86f480b0b225626ef8fcb8b5f9e3edf4b7'
+            '60a3afaa1230c21f6dcdcc0710e629d1c718b8d3af7d24c8cbe09bceae252d4a'
             '3941b9c346fd7f3174c3f264d1800882d946f22f52e80cf46df0f8faaff1642a')
 sha256sums_x86_64=('ffdfdcd13ca11fd6d6986e024b8627b0ca504e45abc4cac5e1fc590d112280a1')
 sha256sums_aarch64=('ee5561c2f3ca924cbe460034c50a2b9700e5b0af14191cec492021f71afb87e0')
@@ -315,6 +318,8 @@ prepare(){
   patch -Np1 -i ../sarvam-tests.patch
   # Update tests that upstream didn't adapt to the plugins' log and default changes
   patch -Np1 -i ../outdated-tests.patch
+  # Port to opentelemetry 1.46, which moved LoggingHandler to opentelemetry-instrumentation-logging and passes timeout_millis to the log processors' shutdown
+  patch -Np1 -i ../opentelemetry-sdk-1.46.patch
   # Read FieldDescriptor.is_repeated lazily, since protobuf 7 removed FieldDescriptor.label
   sed -i 's/return bool(getattr(fd, "is_repeated", fd.label == fd.LABEL_REPEATED))/return bool(fd.is_repeated if hasattr(fd, "is_repeated") else fd.label == fd.LABEL_REPEATED)/' tests/test_chat_item_proto_coverage.py
   # google-genai 3 removed AsyncClient.__del__
@@ -395,6 +400,7 @@ package_python-livekit-agents() {
            'python-opentelemetry-api'
            'python-opentelemetry-sdk'
            'python-opentelemetry-exporter-otlp'
+           'python-opentelemetry-instrumentation-logging'
            'python-prometheus_client'
            'python-openai'
            'python-httpx2'
