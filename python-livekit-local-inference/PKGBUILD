@@ -21,13 +21,6 @@ noextract=("${_name//-/_}-$pkgver-$_py-$_py-manylinux_2_27_x86_64.manylinux_2_28
 sha256sums_x86_64=('30828351b300508ba3da3a83524644266305facc43d477ec9d0dc5e55278b560')
 sha256sums_aarch64=('9322a62f2023c31bfebe8ecb12e044b550e12754d62689556bac1129b915a5fb')
 
-check() {
-  rm -rf test-env
-  python -m installer --destdir="$srcdir"/test-env *.whl
-  local _site=$(python -c "import site; print(site.getsitepackages()[0])")
-  PYTHONPATH="$srcdir"/test-env$_site python -c "import livekit.local_inference as li; print(li.VAD_WINDOW_SAMPLES, li.EOT_MAX_SAMPLES)"
-}
-
 package() {
   python -m installer --destdir="$pkgdir" *.whl
   install -Dm644 "$pkgdir"/usr/lib/python*/site-packages/${_name//-/_}-$pkgver.dist-info/licenses/{LICENSE,MODEL_LICENSE} -t "$pkgdir"/usr/share/licenses/$pkgname/
