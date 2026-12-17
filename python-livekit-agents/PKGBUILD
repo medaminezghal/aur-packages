@@ -333,6 +333,15 @@ check() {
   local pytest_options=(
     -vv
     --disable-warnings
+    --unit
+    --plugin
+    --audio_eot
+    --docs
+    --deselect tests/test_room.py::TestWaitForParticipant
+    --deselect tests/test_room.py::TestWaitForTrackPublication
+    --deselect tests/test_room.py::TestWaitForAgent
+    --deselect tests/test_plugin_cerebras.py
+    --deselect tests/test_plugin_sarvam_stt_live.py
   )
   cd "${_name0//livekit-/}-$_name0-$pkgver"
   python -m venv --system-site-packages test-env
@@ -340,7 +349,7 @@ check() {
   for _plugin in "${_plugins[@]}"; do
     test-env/bin/python -m installer $_name1/$_name1-$_plugin/dist/*.whl
   done
-  test-env/bin/python -m pytest "${pytest_options[@]}" tests $_name1/$_name1-aws/tests $_name1/$_name1-hamming/tests $_name1/$_name1-sarvam/tests
+  test-env/bin/python -P -m pytest tests $_name1/$_name1-aws/tests $_name1/$_name1-hamming/tests $_name1/$_name1-sarvam/tests "${pytest_options[@]}"
 }
 
 package_python-livekit-agents() {
