@@ -277,12 +277,20 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         "$_repo/raw/refs/tags/$_name0@$pkgver/$_name1/$_name1-silero/${_name1//-//}/silero/resources/silero_vad.onnx"
         "$_repo/raw/refs/tags/$_name0@$pkgver/tests/long.mp3"
         "$_repo/raw/refs/tags/$_name0@$pkgver/tests/change-sophie.opus"
-        "$_repo/raw/refs/tags/$_name0@$pkgver/tests/change-sophie.wav")
+        "$_repo/raw/refs/tags/$_name0@$pkgver/tests/change-sophie.wav"
+        'aws-sdk-0.15.patch'
+        'speechify-api-5.patch'
+        'sarvam-tests.patch'
+        'outdated-tests.patch')
 sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             '1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3'
             'a420326dbf4f37675bf14ae260fff776aee428ced887fc97e0936c36b96589f6'
             '7a2eb5667dc35714b4cb70324d3722f89580885ee5e51be5f2c793e7893d9a24'
-            '16a978d4be2506cca5e25c5b7aa5b0e53451049d979684d9168c1a81beb4babd')
+            '16a978d4be2506cca5e25c5b7aa5b0e53451049d979684d9168c1a81beb4babd'
+            'fe78e592387a31136ac8621161215f157ef15e5368680f2d110793a5109a2b5e'
+            'c2170b90ec228d1fa5277bb6a3ab2beb296622c4333ad450bd788f30164747ed'
+            '99e85f9efc023212b4b8f786dd2bbb8269d5738d6d93235746af73c462f12efb'
+            '9228df5e8535325e1cd94f77fd1daf86f480b0b225626ef8fcb8b5f9e3edf4b7')
 
 prepare(){
   cd "${_name0//livekit-/}-$_name0-$pkgver"
@@ -290,6 +298,26 @@ prepare(){
   cp -f "$srcdir"/long.mp3 tests/long.mp3
   cp -f "$srcdir"/change-sophie.opus tests/change-sophie.opus
   cp -f "$srcdir"/change-sophie.wav tests/change-sophie.wav
+  # Port the aws plugin to aws-sdk-transcribe-streaming and aws-sdk-bedrock-runtime >= 0.13, which moved the async clients to .aio
+  patch -Np1 -i ../aws-sdk-0.15.patch
+  # Port the speechify plugin to speechify-api 5, which replaced base_url with environment
+  patch -Np1 -i ../speechify-api-5.patch
+  # Set the sarvam STT stream attributes that the tests' bare instances miss
+  patch -Np1 -i ../sarvam-tests.patch
+  # Update tests that upstream didn't adapt to the plugins' log and default changes
+  patch -Np1 -i ../outdated-tests.patch
+  # Read FieldDescriptor.is_repeated lazily, since protobuf 7 removed FieldDescriptor.label
+  sed -i 's/return bool(getattr(fd, "is_repeated", fd.label == fd.LABEL_REPEATED))/return bool(fd.is_repeated if hasattr(fd, "is_repeated") else fd.label == fd.LABEL_REPEATED)/' tests/test_chat_item_proto_coverage.py
+  # google-genai 3 removed AsyncClient.__del__
+  sed -i 's/mp.setattr(AsyncClient, "__del__", lambda self: None)/mp.setattr(AsyncClient, "__del__", lambda self: None, raising=False)/' tests/test_plugin_google_realtime.py
+  # Set __annotate__ too, since Python 3.14 copies it instead of __annotations__ when wrapping the tool
+  sed -i '/^    lookup.__annotations__\["query"\] = query_type$/a\    lookup.__annotate__ = lambda _format=1: {"query": query_type, "return": str}' tests/test_plugin_google_realtime.py
+  # Let the decoder's waiters, scheduled on the virtual-time event loop, run before the test checks their effect
+  sed -i '/^async def test_a_tool_turn_ended_by_generation_complete_alone_closes_once_quiet(/,/^async def /s/^        await decoder.aclose()  .*/&\n        await asyncio.sleep(0)/' tests/test_plugin_google_realtime.py
+  # Remove the plugins that aren't packaged and their tests
+  rm -rf $_name1/$_name1-{krisp,palabra,spatialreal-ai,spatius} tests/test_krisp_*.py tests/test_plugin_{palabra,spatialreal_ai}.py
+  # Remove tests that need docker
+  rm -f tests/test_token_mode_e2e.py
 }
 
 build() {
