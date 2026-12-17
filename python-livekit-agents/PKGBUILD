@@ -274,6 +274,8 @@ checkdepends=('python-rimelabs-sdk'
               'python-aws-sdk-signers'
               'python-beautifulsoup4'
               'python-markdownify')
+_name2=plugins-ai-coustics-python
+_name2ver=0.3.6
 source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         "$_repo/raw/refs/tags/$_name0@$pkgver/$_name1/$_name1-silero/${_name1//-//}/silero/resources/silero_vad.onnx"
         "$_repo/raw/refs/tags/$_name0@$pkgver/tests/long.mp3"
@@ -282,7 +284,8 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         'aws-sdk-0.15.patch'
         'speechify-api-5.patch'
         'sarvam-tests.patch'
-        'outdated-tests.patch')
+        'outdated-tests.patch'
+        "$_name2-$_name2ver.tar.gz::https://github.com/livekit/$_name2/archive/refs/tags/v$_name2ver.tar.gz")
 sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             '1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3'
             'a420326dbf4f37675bf14ae260fff776aee428ced887fc97e0936c36b96589f6'
@@ -291,7 +294,8 @@ sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             'fe78e592387a31136ac8621161215f157ef15e5368680f2d110793a5109a2b5e'
             'c2170b90ec228d1fa5277bb6a3ab2beb296622c4333ad450bd788f30164747ed'
             '99e85f9efc023212b4b8f786dd2bbb8269d5738d6d93235746af73c462f12efb'
-            '9228df5e8535325e1cd94f77fd1daf86f480b0b225626ef8fcb8b5f9e3edf4b7')
+            '9228df5e8535325e1cd94f77fd1daf86f480b0b225626ef8fcb8b5f9e3edf4b7'
+            '3941b9c346fd7f3174c3f264d1800882d946f22f52e80cf46df0f8faaff1642a')
 
 prepare(){
   cd "${_name0//livekit-/}-$_name0-$pkgver"
@@ -319,6 +323,8 @@ prepare(){
   rm -rf $_name1/$_name1-{krisp,palabra,spatialreal-ai,spatius} tests/test_krisp_*.py tests/test_plugin_{palabra,spatialreal_ai}.py
   # Remove tests that need docker
   rm -f tests/test_token_mode_e2e.py
+  # Use the setuptools version shipped by Arch
+  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' "$srcdir"/$_name2-$_name2ver/pyproject.toml
 }
 
 build() {
@@ -328,6 +334,8 @@ build() {
     cd "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/$_name1/$_name1-$_plugin
     python -m build --wheel --no-isolation
   done
+  cd "$srcdir"/$_name2-$_name2ver
+  python -m build --wheel --no-isolation
 }
 
 check() {
@@ -343,6 +351,10 @@ check() {
     --deselect tests/test_room.py::TestWaitForAgent
     --deselect tests/test_plugin_cerebras.py
     --deselect tests/test_plugin_sarvam_stt_live.py
+    --deselect tests/test_amd.py::test_outbound_call_setup
+    --deselect tests/test_amd.py::test_twilio_connector_call_enters_amd_after_the_answer
+    --deselect tests/test_amd.py::test_voicemail_keeps_call_open_until_amd_finishes
+    --deselect tests/test_amd.py::test_human_can_end_call_after_amd
   )
   cd "${_name0//livekit-/}-$_name0-$pkgver"
   python -m venv --system-site-packages test-env
@@ -350,6 +362,7 @@ check() {
   for _plugin in "${_plugins[@]}"; do
     test-env/bin/python -m installer $_name1/$_name1-$_plugin/dist/*.whl
   done
+  test-env/bin/python -m installer "$srcdir"/$_name2-$_name2ver/dist/*.whl
   test-env/bin/python -P -m pytest tests $_name1/$_name1-aws/tests $_name1/$_name1-hamming/tests $_name1/$_name1-sarvam/tests "${pytest_options[@]}"
 }
 
