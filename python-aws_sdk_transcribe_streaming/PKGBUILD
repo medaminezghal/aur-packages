@@ -27,11 +27,11 @@ checkdepends=('python-boto3'
               'python-smithy-test'
               'python-awscrt')
 optdepends=('python-awscrt: awscrt')
-source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/$_name-$pkgver.tar.gz")
-sha256sums=('a83fc211ebc926ec513842edf0d7246dbfc5ef6d8d49e0520c559ebf5aba08fe')
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/${_name//_/-}/v$pkgver.tar.gz")
+sha256sums=('41309fa5e7d2e9fd4af8352b0d133a0931a712f6db399e9f0d9b8f45106f6528')
 
 build() {
-  cd "$_name-$pkgver"
+  cd "aws-sdk-python-${_name//_/-}-v$pkgver/clients/${_name//_/-}"
   python -m build --wheel --no-isolation
 }
 
@@ -41,11 +41,11 @@ check() {
     --disable-warnings
     --deselect tests/integration
   )
-  cd "$_name-$pkgver"
+  cd "aws-sdk-python-${_name//_/-}-v$pkgver/clients/${_name//_/-}"
   PYTHONPATH=$PWD/src pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "$_name-$pkgver"
+  cd "aws-sdk-python-${_name//_/-}-v$pkgver/clients/${_name//_/-}"
   python -m installer --destdir="$pkgdir" dist/*.whl
 }
