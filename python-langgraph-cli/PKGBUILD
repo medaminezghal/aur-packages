@@ -2,27 +2,35 @@
 
 _name=langgraph-cli
 pkgname=python-$_name
-pkgver=0.4.27
+pkgver=0.5.1
 pkgrel=1
 pkgdesc='CLI for interacting with LangGraph API.'
 arch=('any')
-url='https://github.com/langchain-ai/langgraph/tree/main/libs/cli'
+_repo='https://github.com/langchain-ai/langgraph'
+url="$_repo/tree/main/libs/cli"
 license=('MIT')
-depends=('python' 'python-click' 'python-httpx' 'python-langgraph-sdk' 'python-pathspec' 'python-dotenv')
-makedepends=('python-hatchling' 'python-build' 'python-installer' 'python-wheel')
-checkdepends=('python-pytest' 'python-pytest-asyncio' 'python-pytest-mock' 'python-msgspec' 'python-requests')
-optdepends=('python-langgraph-api: inmem' 'python-langgraph-runtime-inmem: inmem')
-source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/${_name//-/_}-$pkgver.tar.gz")
-sha256sums=('67a64b67dddc8c670d77cc4c9663a7f8e924eaeb8857a926e87f239b699ef8f6')
-
-prepare(){
-  # Fix tests
-  cd "$srcdir"/${_name//-/_}-$pkgver
-  sed -i "s/cli_1/${_name//-/_}-$pkgver/g" tests/unit_tests/cli/test_cli.py
-}
+depends=('python'
+         'python-click'
+         'python-httpx'
+         'python-langgraph-sdk'
+         'python-pathspec'
+         'python-dotenv')
+makedepends=('python-hatchling'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest'
+              'python-pytest-asyncio'
+              'python-pytest-mock'
+              'python-msgspec'
+              'python-requests')
+optdepends=('python-langgraph-api: inmem'
+            'python-blockbuster: inmem'
+            'python-langgraph-api-core-bin: inmem')
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/cli==$pkgver.tar.gz")
+sha256sums=('bc2372f1fa32ae2488f2cd8cd48b3d1a8d966fa6b7e5ba781457e38da9a2fbc1')
 
 build() {
-  cd "$srcdir"/${_name//-/_}-$pkgver
+  cd "langgraph-cli-$pkgver/libs/cli"
   python -m build --wheel --no-isolation
 }
 
@@ -30,18 +38,18 @@ check() {
   local pytest_options=(
     -vv
     --disable-warnings
-    # Need docker
     --deselect tests/unit_tests/cli/test_cli.py::test_dockerfile_command_with_docker_compose
     --deselect tests/unit_tests/cli/test_cli.py::test_build_command_shows_wolfi_warning
     --deselect tests/unit_tests/cli/test_cli.py::test_build_generate_proper_build_context
     --deselect tests/unit_tests/cli/test_cli.py::test_build_command_with_api_version_and_base_image
     --deselect tests/unit_tests/cli/test_cli.py::test_build_command_with_api_version
   )
-  cd "$srcdir"/${_name//-/_}-$pkgver
+  cd "langgraph-cli-$pkgver/libs/cli"
   PYTHONPATH=$PWD pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "$srcdir"/${_name//-/_}-$pkgver
+  cd "langgraph-cli-$pkgver/libs/cli"
   python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
 }

@@ -2,21 +2,24 @@
 
 _name=smithy-json
 pkgname=python-$_name
-pkgver=0.2.2
+pkgver=0.9.0
 pkgrel=1
 pkgdesc='JSON serialization and deserialization support for Smithy tooling.'
 arch=('any')
 _repo='https://github.com/smithy-lang/smithy-python'
-url="$_repo/tree/develop/packages/smithy-json"
+url="$_repo/tree/develop/packages/$_name"
 license=('Apache-2.0')
-depends=('python' 'python-ijson' 'python-smithy-core')
-makedepends=('python-hatchling' 'python-build' 'python-installer' 'python-wheel' 'git')
-checkdepends=('python-pytest' 'python-pytest-asyncio' 'python-freezegun')
-source=("$_name::git+$_repo.git#tag=$_name/v$pkgver")
-sha256sums=('6062c931f1e01c738ca7672a37df37982dfbd470f268b081055a8b65e8124d1f')
+depends=('python'
+         'python-smithy-core')
+makedepends=('python-hatchling'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest')
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$_name/v$pkgver.tar.gz")
+sha256sums=('77a3a22e043bdfb3ad70c5ea385d0e0688408745ade169a9d6d3a864a80e0a1b')
 
 build() {
-  cd "$srcdir"/$_name/packages/$_name
+  cd "smithy-python-$_name-v$pkgver/packages/$_name"
   python -m build --wheel --no-isolation
 }
 
@@ -25,12 +28,13 @@ check() {
     -vv
     --disable-warnings
     --override-ini="addopts="
+    --import-mode=importlib
   )
-  cd "$srcdir"/$_name/packages/$_name
+  cd "smithy-python-$_name-v$pkgver/packages/$_name"
   PYTHONPATH=$PWD/src pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "$srcdir"/$_name/packages/$_name
+  cd "smithy-python-$_name-v$pkgver/packages/$_name"
   python -m installer --destdir="$pkgdir" dist/*.whl
 }
