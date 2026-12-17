@@ -5,7 +5,7 @@
 # Contributor: Sir-Photch <sir-photch@posteo.me>
 
 pkgname=litellm
-pkgver=1.113.0
+pkgver=1.113.5
 pkgrel=1
 pkgdesc='Library to easily interface with LLM API providers.'
 arch=('x86_64' 'aarch64')
@@ -42,6 +42,7 @@ makedepends=('python-maturin'
 optdepends=('python-nemo-switchyard: switchyard'
 
             'python-litellm-proxy: proxy'
+            'python-audioop-lts: proxy'
             'python-sqlalchemy: proxy'
             'python-alembic: proxy'
             'python-psycopg: proxy'
@@ -59,9 +60,10 @@ optdepends=('python-nemo-switchyard: switchyard'
             'python-backoff: proxy'
             'python-pyyaml: proxy'
             'python-rq: proxy'
-            'python-orjson: proxy'
+            'python-meteorjson: proxy'
             'python-hiredis: proxy'
             'python-apscheduler: proxy'
+            'python-ldap3: proxy'
             'python-tzdata: proxy'
             'python-fastapi-sso: proxy'
             'python-pyjwt: proxy'
@@ -157,7 +159,7 @@ optdepends=('python-nemo-switchyard: switchyard'
 provides=("python-${pkgname}")
 options=('!lto' '!strip')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('f208feed16e7860abfb55c7aecef28bb9e85983e1d8654a353099cef3df63968')
+sha256sums=('02eccb99ea7d4d40427f2dd6fdee8b89556dc5736bd3b2ca3b6f72a649c947eb')
 
 prepare() {
   cd "$pkgname-$pkgver"

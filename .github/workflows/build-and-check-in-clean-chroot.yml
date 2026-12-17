@@ -1,18 +1,26 @@
 name: Build and check in clean chroot
 
+# Called by plan-and-build-packages.yml for each package folder of a build round.
+
 on:
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      package:
-        description: Directory of PKGBUILD
+      dir:
+        description: Directory of the PKGBUILD
         type: string
         required: true
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+      deps:
+        description: Directories of packages of the same PR it needs (space-separated), built in earlier rounds
+        type: string
+        default: ""
+      sha:
+        description: Commit to build
+        type: string
+        required: true
+      runs:
+        description: Runs of the earlier rounds (space-separated), where the deps were built
+        type: string
+        default: ""
 
 env:
   REPO_NAME: aur-packages
@@ -20,7 +28,7 @@ env:
 
 jobs:
   build:
-    name: Build Check
+    name: Build and check in clean chroot
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,10 +49,11 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          ref: ${{ inputs.sha }}
 
       - name: Setup chroot via paru
         run: |
+          git config --global safe.directory "$GITHUB_WORKSPACE"
           sed -i -E 's/^#(Chroot)/\1/' /etc/paru.conf
           # for systemd-nspawn
           echo 'ab ALL=(ALL:ALL) NOPASSWD: ALL' >> /etc/sudoers
@@ -54,40 +63,7 @@ jobs:
           usermod -u 1001 -g 1001 ab
           chown -R ab /var/cache/makepkg/pkg /var/cache/foreign-pkg
 
-      - name: Fetch base branch
-        if: '!inputs.package'
-        run: |
-          git config --global safe.directory "$GITHUB_WORKSPACE"
-          git fetch origin ${{ github.base_ref }}
-
-      - name: Find changed package
-        id: pkg
-        if: '!inputs.package'
-        run: |
-          # A PKGBUILD moved to another folder without changes (R100) needs no new build
-          dir=$(git diff --name-status -M "origin/${{ github.base_ref }}...HEAD" \
-                  -- '*/PKGBUILD' \
-                | awk '$1 != "R100" { print $NF }' \
-                | head -n1 \
-                | sed 's|/PKGBUILD||')
-
-          if [[ -z "$dir" ]]; then
-            echo "No PKGBUILD changes, skipping build."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [[ ! -f "$dir/PKGBUILD" ]]; then
-            echo "PKGBUILD deleted — skipping build check."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
-          echo "Package to build: $dir"
-
       - name: Wait for pacman repository updates
-        if: steps.pkg.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -105,24 +81,77 @@ jobs:
           done
 
       - name: Add pacman repository
-        if: steps.pkg.outputs.skip != 'true'
         run: .github/scripts/add-pacman-repo.sh
 
-      - name: Build & Test package
-        if: steps.pkg.outputs.skip != 'true'
+      - name: Download packages built in earlier rounds
+        if: inputs.deps != ''
         env:
-          PKG: ${{ inputs.package || steps.pkg.outputs.dir }}
+          DEPS: ${{ inputs.deps }}
+          RUNS: ${{ inputs.runs }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /srv/pr-packages
+          for dep in $DEPS; do
+            # Named after the directory's contents by the round that built it.
+            name="pkg-$(git rev-parse "HEAD:$dep")"
+            for run in $RUNS; do
+              if gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/$name" 2> /dev/null; then
+                echo "$dep: build of run $run"
+                cp "$RUNNER_TEMP/$name"/* /srv/pr-packages/
+                break
+              fi
+            done
+          done
+
+      - name: Add packages built in earlier rounds
+        if: inputs.deps != ''
+        env:
+          DEPS: ${{ inputs.deps }}
+        run: |
+          chown -R ab:ab "$GITHUB_WORKSPACE"
+          missing=()
+          for dep in $DEPS; do
+            # Every package file its PKGBUILD makes (a debug package may be missing)
+            found=true
+            while read -r file; do
+              base=$(basename "$file")
+              base=${base//:/_}
+              if [[ ! -f "/srv/pr-packages/$base" && "$base" != *-debug-* ]]; then
+                found=false
+              fi
+            done < <(sudo -u ab -D "$GITHUB_WORKSPACE/$dep" makepkg --packagelist)
+            if $found; then
+              echo "Using $dep from an earlier round"
+            else
+              missing+=("$dep")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Not built in an earlier round of this PR, so ${{ inputs.dir }} can't be built against it: ${missing[*]}. Fix its build first."
+            exit 1
+          fi
+
+          # A local repository listed before every other one, so these builds are used
+          # instead of the older versions in the pacman repository. arch-nspawn makes
+          # file:// repositories available inside the build chroot.
+          repo-add -q /srv/pr-packages/pr-packages.db.tar.gz /srv/pr-packages/*.pkg.tar.*
+          sed -i '0,/^\[core\]/s//[pr-packages]\nSigLevel = Optional TrustAll\nServer = file:\/\/\/srv\/pr-packages\n\n[core]/' /etc/pacman.conf
+          grep -q '^\[pr-packages\]' /etc/pacman.conf || { echo "::error::Could not add the pr-packages repository"; exit 1; }
+          pacman -Sy --noconfirm
+          pacman -Sl pr-packages
+
+      - name: Build & Test package
+        env:
+          PKG: ${{ inputs.dir }}
         run: |
           chown -R ab:ab "$GITHUB_WORKSPACE"
           sudo -u ab -D "$GITHUB_WORKSPACE/$PKG" paru -B . --noconfirm
 
       - name: Collect built packages
         id: built
-        if: steps.pkg.outputs.skip != 'true'
         env:
-          PKG: ${{ inputs.package || steps.pkg.outputs.dir }}
+          PKG: ${{ inputs.dir }}
         run: |
-          git config --global safe.directory "$GITHUB_WORKSPACE"
           mkdir -p built-packages
           sudo -u ab -D "$GITHUB_WORKSPACE/$PKG" makepkg --packagelist \
             | while read -r file; do
@@ -136,11 +165,10 @@ jobs:
           ls built-packages
 
           # Named after the package directory's contents, so the publish workflow finds it
-          # for the same PKGBUILD however the PR is merged.
+          # for the same PKGBUILD however the PR is merged, and later rounds find it.
           echo "name=pkg-$(git rev-parse "HEAD:$PKG")" >> "$GITHUB_OUTPUT"
 
       - name: Upload built packages
-        if: steps.pkg.outputs.skip != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.built.outputs.name }}
@@ -152,7 +180,7 @@ jobs:
         if: always()
         uses: actions/github-script@v8
         env:
-          PKG: ${{ inputs.package || steps.pkg.outputs.dir }}
+          PKG: ${{ inputs.dir }}
         with:
           script: |
             const success = '${{ job.status }}' === 'success';
@@ -162,7 +190,7 @@ jobs:
             const message = `## ${icon} PKGBUILD CI — ${status}
 
             **Package:** \`${pkg}\`
-            *Commit: ${{ github.sha }}*`;
+            *Commit: ${{ inputs.sha }}*`;
 
             core.summary.addRaw(message);
             core.summary.addEOL();

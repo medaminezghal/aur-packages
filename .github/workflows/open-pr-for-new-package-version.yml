@@ -13,6 +13,7 @@ jobs:
       packages: ${{ steps.resolve.outputs.packages }}
       pkgver: ${{ steps.resolve.outputs.pkgver }}
       provider: ${{ steps.resolve.outputs.provider }}
+      name: ${{ steps.resolve.outputs.name }}
       skip: ${{ steps.resolve.outputs.skip }}
 
     steps:
@@ -86,14 +87,24 @@ jobs:
             exit 0
           fi
 
+          # Branch and title name: the package, or the project folder for several packages
+          if (( ${#packages[@]} == 1 )); then
+            name=${packages[0]##*/}
+          else
+            name=$(basename "$(dirname "${packages[0]}")")
+          fi
+
           echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "packages=$(printf '%s\n' "${packages[@]}" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
           echo "pkgver=$pkgver" >> "$GITHUB_OUTPUT"
           echo "provider=$provider" >> "$GITHUB_OUTPUT"
-          echo "Resolved: ${packages[*]} $pkgver (provider: $provider)"
+          echo "Resolved: ${packages[*]} $pkgver (provider: $provider, name: $name)"
 
+  # One PR for every package of the release, e.g. every GPU variant of a project
+  # folder: its build check builds each package in its own job.
   open-pr:
-    name: Bump ${{ matrix.pkgname }}
+    name: Bump ${{ needs.resolve.outputs.name }}
     needs: resolve
     if: needs.resolve.outputs.skip == 'false'
     runs-on: ubuntu-latest
@@ -105,120 +116,65 @@ jobs:
       contents: write
       pull-requests: write
 
-    strategy:
-      fail-fast: false
-      matrix:
-        pkgname: ${{ fromJSON(needs.resolve.outputs.packages) }}
-
     steps:
       - name: Update system
         run: pacman -Syu --noconfirm
 
       - name: Install base tools
-        run: pacman -S --noconfirm --needed git sudo curl
+        run: pacman -S --noconfirm --needed git sudo curl jq
 
       - uses: actions/checkout@v5
 
       - name: Setup git identity
         run: git config --global safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Set package name
-        id: resolve
-        run: |
-          pkgname="${{ matrix.pkgname }}"
-          echo "pkgname=$pkgname" >> "$GITHUB_OUTPUT"
-          echo "name=${pkgname##*/}" >> "$GITHUB_OUTPUT"
-          echo "pkgver=${{ needs.resolve.outputs.pkgver }}" >> "$GITHUB_OUTPUT"
-          echo "provider=${{ needs.resolve.outputs.provider }}" >> "$GITHUB_OUTPUT"
-
-      - name: Bump version and update checksums
+      - name: Bump versions and update checksums
         id: bump
+        env:
+          PACKAGES: ${{ needs.resolve.outputs.packages }}
+          PKGVER: ${{ needs.resolve.outputs.pkgver }}
         run: |
-          pkgname="${{ steps.resolve.outputs.pkgname }}"
-          pkgver="${{ steps.resolve.outputs.pkgver }}"
-          pkgdir="$GITHUB_WORKSPACE/$pkgname"
+          rows=""
+          bumped=0
+          while read -r pkgname; do
+            bump_type=$(.github/scripts/bump-package.sh "$pkgname" "$PKGVER")
+            [[ "$bump_type" == skip ]] || bumped=$((bumped + 1))
+            rows+="| \`${pkgname##*/}\` | \`$bump_type\` |"$'\n'
+          done < <(jq -r '.[]' <<< "$PACKAGES")
 
-          current_pkgver=$(bash -c "source $pkgdir/PKGBUILD && echo \$pkgver")
-          current_pkgrel=$(bash -c "source $pkgdir/PKGBUILD && echo \$pkgrel")
-
-          # Skip if the incoming version is older than (or equal to) what's already packaged.
-          # vercmp returns: <0 if $1 < $2, 0 if equal, >0 if $1 > $2
-          cmp=$(vercmp "$pkgver" "$current_pkgver")
-
-          if (( cmp < 0 )); then
-            echo "Incoming version $pkgver is older than current $current_pkgver, skipping."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if (( cmp == 0 )); then
-            new_pkgrel=$((current_pkgrel + 1))
-            sed -i "s/^pkgrel=.*/pkgrel=$new_pkgrel/" "$pkgdir/PKGBUILD"
-            echo "bump_type=checksum" >> "$GITHUB_OUTPUT"
-            echo "Same version, incrementing pkgrel to $new_pkgrel"
-          else
-            sed -i "s/^pkgver=.*/pkgver=$pkgver/" "$pkgdir/PKGBUILD"
-            sed -i "s/^pkgrel=.*/pkgrel=1/"       "$pkgdir/PKGBUILD"
-            echo "bump_type=version" >> "$GITHUB_OUTPUT"
-            echo "New version: $current_pkgver → $pkgver"
-          fi
-
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-
-          tmpdir=$(mktemp -d)
-          cp "$pkgdir"/* "$tmpdir/"
-          useradd -m tmpbuilder
-          chown -R tmpbuilder:tmpbuilder "$tmpdir"
-          new_checksums=$(sudo -u tmpbuilder bash -c "cd \"$tmpdir\" && makepkg -g")
-
-          if [[ -n "$new_checksums" ]]; then
-            cd "$pkgdir"
-            awk -v new="$new_checksums" '
-              /^sha[0-9a-z]*sums(_[a-z0-9_]+)?=/ {
-                if (!inserted) {
-                  print new
-                  inserted=1
-                }
-                in_block=1
-                if (/\)$/) in_block=0
-                next
-              }
-              in_block {
-                if (/\)/) in_block=0
-                next
-              }
-              { print }
-            ' PKGBUILD > PKGBUILD.tmp && mv PKGBUILD.tmp PKGBUILD
-          else
-            echo "No generic sources to checksum, keeping existing checksums."
-          fi
+          echo "bumped=$bumped" >> "$GITHUB_OUTPUT"
+          { echo 'rows<<EOF'; printf '%s' "$rows"; echo EOF; } >> "$GITHUB_OUTPUT"
 
       - name: Generate app token
         id: app-token
+        if: steps.bump.outputs.bumped != '0'
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
-  
+
       - name: Create pull request
+        if: steps.bump.outputs.bumped != '0'
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           sign-commits: true
-          branch: bump/${{ steps.resolve.outputs.name }}-${{ steps.resolve.outputs.pkgver }}
-          commit-message: "${{ steps.resolve.outputs.name }}: Update to version ${{ steps.resolve.outputs.pkgver }}"
-          title: "${{ steps.resolve.outputs.name }}: Update to version ${{ steps.resolve.outputs.pkgver }}"
+          branch: bump/${{ needs.resolve.outputs.name }}-${{ needs.resolve.outputs.pkgver }}
+          commit-message: "${{ needs.resolve.outputs.name }}: Update to version ${{ needs.resolve.outputs.pkgver }}"
+          title: "${{ needs.resolve.outputs.name }}: Update to version ${{ needs.resolve.outputs.pkgver }}"
           body: |
             Automated version bump triggered by newreleases.io
 
             | Field | Value |
             |---|---|
-            | Package | `${{ steps.resolve.outputs.name }}` |
-            | Provider | `${{ steps.resolve.outputs.provider }}` |
-            | New version | `${{ steps.resolve.outputs.pkgver }}` |
-            | Bump type | `${{ steps.bump.outputs.bump_type }}` |
+            | Project | `${{ needs.resolve.outputs.name }}` |
+            | Provider | `${{ needs.resolve.outputs.provider }}` |
+            | New version | `${{ needs.resolve.outputs.pkgver }}` |
             | Release time | `${{ github.event.client_payload.time }}` |
 
-            The PKGBUILD CI will run automatically on this PR.
+            | Package | Bump type |
+            |---|---|
+            ${{ steps.bump.outputs.rows }}
+            The PKGBUILD CI will run automatically on this PR, building each package in its own job.
           labels: automated, version-bump
           delete-branch: true
