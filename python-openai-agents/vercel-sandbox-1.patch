@@ -1,0 +1,67 @@
+diff --git a/src/agents/extensions/sandbox/vercel/_provider.py b/src/agents/extensions/sandbox/vercel/_provider.py
+index edb9412..48e27ab 100644
+--- a/src/agents/extensions/sandbox/vercel/_provider.py
++++ b/src/agents/extensions/sandbox/vercel/_provider.py
+@@ -218,7 +218,13 @@ class ProviderSandbox:
+         result = await self._session.run_process(
+             command, args, cwd=cwd, env=env, sudo=sudo, capture_output=True, check=False
+         )
+-        return _CommandResult(result.returncode, result.stdout or "", result.stderr or "")
++        stdout = result.stdout or b""
++        stderr = result.stderr or b""
++        if isinstance(stdout, bytes):
++            stdout = stdout.decode("utf-8", errors="replace")
++        if isinstance(stderr, bytes):
++            stderr = stderr.decode("utf-8", errors="replace")
++        return _CommandResult(result.returncode, stdout, stderr)
+ 
+     def domain(self, port: int) -> str:
+         for route in self._sandbox.routes:
+diff --git a/tests/extensions/sandbox/test_vercel_provider_contract.py b/tests/extensions/sandbox/test_vercel_provider_contract.py
+index cb93602..bea1e09 100644
+--- a/tests/extensions/sandbox/test_vercel_provider_contract.py
++++ b/tests/extensions/sandbox/test_vercel_provider_contract.py
+@@ -63,8 +63,10 @@ def provider_wire(monkeypatch):
+     import json
+     from types import SimpleNamespace
+ 
++    import cbor2
+     import httpx2 as httpx
+     from vercel.sandbox import SandboxClient
++    from vercel.sandbox._internal.log_stream import COMMAND_STREAM_MEDIA_TYPE
+ 
+     wire = SimpleNamespace(
+         requests=[],
+@@ -166,13 +168,17 @@ def provider_wire(monkeypatch):
+                     "sessionId": session_id,
+                     "startedAt": 1,
+                 }
+-                lines = [
+-                    {"command": command},
+-                    {"stream": "stdout", "data": "synthetic stdout"},
+-                    {"stream": "stderr", "data": "synthetic stderr"},
+-                    {"command": {**command, "exitCode": 7}},
++                items = [
++                    [0x80, command],
++                    [1, b"synthetic stdout"],
++                    [2, b"synthetic stderr"],
++                    [0x80, {**command, "exitCode": 7}],
+                 ]
+-                return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines))
++                return httpx.Response(
++                    200,
++                    content=b"".join(cbor2.dumps(item) for item in items),
++                    headers={"content-type": COMMAND_STREAM_MEDIA_TYPE},
++                )
+         if path.startswith("v2/sandboxes/"):
+             name = path.removeprefix("v2/sandboxes/")
+             state = wire.sandboxes.get(name)
+@@ -394,7 +400,7 @@ async def test_installed_provider_failed_delete_keeps_cleanup_retryable(provider
+ 
+     client = _agents_client()
+     session = await client.create(options=VercelSandboxClientOptions())
+-    provider_wire.stop_failures = 1
++    provider_wire.stop_failures = 3
+     with pytest.raises(SandboxApiError) as failure:
+         await client.delete(session)
+     assert failure.value.status_code == 503

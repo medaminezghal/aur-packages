@@ -119,9 +119,13 @@ optdepends=('python-numpy: voice'
             'python-protobuf: temporal'
             'python-pygments: temporal')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-        'worker-os.patch')
+        'worker-os.patch'
+        'cryptography-51.patch'
+        'vercel-sandbox-1.patch')
 sha256sums=('80749c880936d73669c8739cf3f7a8821e6a94d4bbace1a74d61c0d486f10b29'
-            '747579a1b48742e083e716991c7cc4d9c9d15cb0ea86b0dbb5c32361be38c150')
+            '747579a1b48742e083e716991c7cc4d9c9d15cb0ea86b0dbb5c32361be38c150'
+            'e0c82220c715f776d9d5dd6a7ac59acafc1a37ad788987d8457e9a3b71f3cfea'
+            'ac9800b5dac4f242643f9e3b5659dcdc13caeed5096edf81b9f3a0138c327b6d')
 
 prepare() {
   cd "$_name-python-$pkgver"
@@ -129,6 +133,10 @@ prepare() {
   sed -i 's|_BlockedMessageStringSubclass("custom")\]|pytest.param(_BlockedMessageStringSubclass("custom"), id="string-subclass")]|' tests/test_run_config.py
   # Give the worker tests their own copy of os, as pytest 9.2's output capture calls the os.fstat they replace
   patch -Np1 -i ../worker-os.patch
+  # Let the tests freeze Fernet TTL checks with cryptography >= 51, whose Rust Fernet reads the clock natively and decodes tokens strictly
+  patch -Np1 -i ../cryptography-51.patch
+  # Decode the bytes output of vercel-sandbox >= 1 run_process(), and speak its CBOR command stream and 5xx retries in the contract tests
+  patch -Np1 -i ../vercel-sandbox-1.patch
 }
 
 build() {

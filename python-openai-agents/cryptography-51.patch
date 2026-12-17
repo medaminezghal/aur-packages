@@ -1,0 +1,45 @@
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 1a7ea46..07f95b5 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -6,6 +6,40 @@ from collections.abc import Mapping, MutableMapping
+ 
+ import pytest
+ 
++try:
++    import base64
++    import binascii
++    import time
++
++    import cryptography.fernet as _cryptography_fernet
++except ImportError:
++    pass
++else:
++    if not hasattr(_cryptography_fernet, "time"):
++        # cryptography >= 51 implements Fernet in Rust: it reads the clock natively and
++        # decodes tokens strictly. Restore the Python implementation's behavior the tests
++        # expect: TTL checks use time.time(), and decoding drops non-base64 bytes.
++        def _lenient_token(token):
++            try:
++                return base64.urlsafe_b64encode(base64.urlsafe_b64decode(token))
++            except (TypeError, binascii.Error):
++                raise _cryptography_fernet.InvalidToken from None
++
++        class _ClockedFernet(_cryptography_fernet.Fernet):
++            def encrypt(self, data):
++                return self.encrypt_at_time(data, int(time.time()))
++
++            def decrypt(self, token, ttl=None):
++                if ttl is None:
++                    return super().decrypt(_lenient_token(token))
++                return self.decrypt_at_time(_lenient_token(token), ttl, int(time.time()))
++
++            def extract_timestamp(self, token):
++                return super().extract_timestamp(_lenient_token(token))
++
++        _cryptography_fernet.time = time
++        _cryptography_fernet.Fernet = _ClockedFernet
++
+ from agents.models import _openai_shared
+ from agents.models.openai_chatcompletions import OpenAIChatCompletionsModel
+ from agents.models.openai_responses import OpenAIResponsesModel
