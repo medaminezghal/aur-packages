@@ -187,8 +187,17 @@ vakyam=('python-livekit-agents' 'python-numpy' 'python-websockets')
 vlmrun=('python-livekit-agents' 'python-pillow' 'python-livekit-plugins-openai' 'python-openai' 'python-httpx2')
 xai=('python-livekit-agents' 'python-livekit-plugins-openai' 'python-httpx2')
 zoom_ai=('python-livekit-agents')
-makedepends=('python-hatchling' 'python-build' 'python-installer' 'python-wheel')
-checkdepends=('python-scikit-learn' 'python-pytest' 'python-pytest-asyncio' 'python-pytest-asyncio-concurrent' 'python-jiwer' 'python-tiktoken' 'python-pytest-xdist')
+makedepends=('python-hatchling'
+             'python-build'
+             'python-installer'
+             'python-wheel')
+checkdepends=('python-scikit-learn'
+              'python-pytest'
+              'python-pytest-asyncio'
+              'python-pytest-asyncio-concurrent'
+              'python-jiwer'
+              'python-tiktoken'
+              'python-pytest-xdist')
 source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         "$_repo/raw/refs/tags/$_name0@$pkgver/$_name1/$_name1-silero/${_name1//-//}/silero/resources/silero_vad.onnx"
         "$_repo/raw/refs/tags/$_name0@$pkgver/tests/long.mp3"
@@ -201,14 +210,15 @@ sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
             '16a978d4be2506cca5e25c5b7aa5b0e53451049d979684d9168c1a81beb4babd')
 
 prepare(){
-  cp -f "$srcdir"/silero_vad.onnx "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/$_name1/$_name1-silero/${_name1//-//}/silero/resources/silero_vad.onnx
-  cp -f "$srcdir"/long.mp3 "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/tests/long.mp3
-  cp -f "$srcdir"/change-sophie.opus "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/tests/change-sophie.opus
-  cp -f "$srcdir"/change-sophie.wav "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/tests/change-sophie.wav
+  cd "${_name0//livekit-/}-$_name0-$pkgver"
+  cp -f "$srcdir"/silero_vad.onnx $_name1/$_name1-silero/${_name1//-//}/silero/resources/silero_vad.onnx
+  cp -f "$srcdir"/long.mp3 tests/long.mp3
+  cp -f "$srcdir"/change-sophie.opus tests/change-sophie.opus
+  cp -f "$srcdir"/change-sophie.wav tests/change-sophie.wav
 }
 
 build() {
-  cd "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/$_name0
+  cd "${_name0//livekit-/}-$_name0-$pkgver/$_name0"
   python -m build --wheel --no-isolation
   for _plugin in "${_plugins[@]}"; do
     cd "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver/$_name1/$_name1-$_plugin
@@ -221,7 +231,7 @@ check() {
     -vv
     --disable-warnings
   )
-  cd "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver
+  cd "${_name0//livekit-/}-$_name0-$pkgver"
   python -m venv --system-site-packages test-env
   test-env/bin/python -m installer $_name0/dist/*.whl
   for _plugin in "${_plugins[@]}"; do
@@ -233,7 +243,36 @@ check() {
 package_python-livekit-agents() {
   pkgdesc='A powerful framework for building realtime voice AI agents.'
   url='https://github.com/livekit/agents/tree/main/livekit-agents'
-  depends+=('python-typer' 'python-click' 'python-certifi' 'python-livekit' 'python-livekit-api' 'python-livekit-protocol' 'python-livekit-local-inference' 'python-livekit-blingfire' 'python-protobuf' 'python-pyjwt' 'python-watchfiles' 'python-psutil' 'python-aiohttp' 'python-typing_extensions' 'python-sounddevice' 'python-docstring-parser' 'python-colorama' 'python-av' 'python-numpy' 'python-pydantic' 'python-nest-asyncio' 'python-opentelemetry-api' 'python-opentelemetry-sdk' 'python-opentelemetry-exporter-otlp' 'python-prometheus_client' 'python-openai' 'python-httpx2' 'python-aiofiles' 'python-json_repair' 'python-pyyaml')
+  depends+=('python-typer'
+            'python-click'
+            'python-certifi'
+            'python-livekit'
+            'python-livekit-api'
+            'python-livekit-protocol'
+            'python-livekit-local-inference'
+            'python-livekit-blingfire'
+            'python-protobuf'
+            'python-pyjwt'
+            'python-watchfiles'
+            'python-psutil'
+            'python-aiohttp'
+            'python-typing_extensions'
+            'python-sounddevice'
+            'python-docstring-parser'
+            'python-colorama'
+            'python-av'
+            'python-numpy'
+            'python-pydantic'
+            'python-nest-asyncio'
+            'python-opentelemetry-api'
+            'python-opentelemetry-sdk'
+            'python-opentelemetry-exporter-otlp'
+            'python-prometheus_client'
+            'python-openai'
+            'python-httpx2'
+            'python-aiofiles'
+            'python-json_repair'
+            'python-pyyaml')
   optdepends=('python-mcp: mcp'
               'python-numpy: codecs'
               'python-pillow: images'
@@ -325,7 +364,7 @@ package_python-livekit-agents() {
               'python-livekit-plugins-vlmrun: vlmrun'
               'python-livekit-plugins-xai: xai'
               'python-livekit-plugins-zoom-ai: zoom-ai')
-  cd "$srcdir"/${_name0//livekit-/}-$_name0-$pkgver
+  cd "${_name0//livekit-/}-$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" $_name0/dist/*.whl
 }
 
@@ -346,7 +385,7 @@ livekit-plugins(){
             url=\"$_repo/tree/main/$_name1/$_name1-${_plugins[i]}\"
             depends=($_deps)
             ${_optdeps:+optdepends=($_optdeps)}
-            cd \"\$srcdir\"/${_name0//livekit-/}-$_name0-$pkgver/$_name1/$_name1-${_plugins[i]}
+            cd \"${_name0//livekit-/}-$_name0-$pkgver/$_name1/$_name1-${_plugins[i]}\"
             python -m installer --destdir=\"\$pkgdir\" dist/*.whl
           }"
   done
