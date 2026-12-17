@@ -274,7 +274,9 @@ checkdepends=('python-rimelabs-sdk'
               'python-aws-sdk-bedrock-runtime'
               'python-aws-sdk-signers'
               'python-beautifulsoup4'
-              'python-markdownify')
+              'python-markdownify'
+              'python-azure-ai-voicelive'
+              'python-sphn')
 _name2=plugins-ai-coustics-python
 _name2ver=0.3.6
 source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
