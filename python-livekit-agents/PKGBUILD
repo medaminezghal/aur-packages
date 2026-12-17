@@ -255,7 +255,8 @@ zoom_ai=('python-livekit-agents')
 makedepends=('python-hatchling'
              'python-build'
              'python-installer'
-             'python-wheel')
+             'python-wheel'
+             'python-setuptools')
 checkdepends=('python-rimelabs-sdk'
               'python-dotenv'
               'python-scikit-learn'
