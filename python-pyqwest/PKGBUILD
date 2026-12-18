@@ -51,6 +51,8 @@ prepare() {
   sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' pyproject.toml
   # Use the standard library compression.zstd module instead of python-zstd
   sed -i 's/^import zstd\b.*/from compression import zstd/' tests/apps/asgi/kitchensink.py tests/apps/wsgi/kitchensink.py
+  # Give the mTLS client cert an identity: python-cryptography >= 51 rejects the empty SAN that python-trustme builds without one
+  sed -i 's/client_cert = ca.issue_cert($/client_cert = ca.issue_cert("someclient",/' tests/test_tls.py
   cd "$srcdir"/pyvoy
   git checkout --quiet "$(git tag -l 'v*' --sort=-v:refname | head -1)"
   # Use the maturin version shipped by Arch
