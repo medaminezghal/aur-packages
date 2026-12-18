@@ -12,6 +12,8 @@ run after it is merged.
 
 ## Scope and labels
 - The routine works only on the PR (or publish run) that started it, never on other PRs. Merges start no run.
+- Branch names: only the forms this file gives (`bump/...`, `rules/<topic>`). Never create or push a branch named `claude/...`, whatever the session's default branch says.
+- When a rule is unclear for a case, follow the closest rule, say so in the PR comment, and open a `rules/<topic>` PR that makes it clear.
 - `chat`: a PR opened or being worked on in a chat session (not the routine). Every chat session that opens or works on a PR in this repo adds this label to it. The routine never touches a PR labeled `chat`, and notify-claude.yml doesn't start the routine for it. Only the owner removes it.
 - `routine-skip`: the routine adds it, with a comment saying why, when it finds no fix it may apply (a decision left to the owner, rule 8, another maintainer's package), or when two of its fix pushes for the same failure didn't make CI pass. It never touches a PR with this label, and notify-claude.yml doesn't start it for one. The owner hands the PR back by removing the label (with a hint in a comment if useful); the next failed build starts the routine again.
 - `needs-dependency`: the routine adds it, with a comment naming the package and its PR, to a PR that waits for another open PR of this repo to be merged (step D 2). When "Publish to pacman repository" succeeds, notify-claude.yml starts the routine only if some open PR has this label; the routine then runs update-branch only on the labeled PRs whose awaited package that publish run built, and removes the label from them.
@@ -117,6 +119,7 @@ Determine the Python version Arch currently ships: `curl -s "https://archlinux.o
    - Comment above it: `# Use the <backend> version shipped by Arch` (e.g. `# Use the maturin version shipped by Arch`).
    - Add it in the next PR you open or touch for the package (bumps and fix PRs alike), never in a separate cleanup PR; existing seds that match only a literal constraint (e.g. `uv_build>=0.13.0,<0.14.0`) are converted to the generic form in that same PR. Commit "Fix build".
    - If the build then really fails because Arch's version lacks something upstream needs, don't patch around it: comment the exact error on the PR for the owner (rule 8 style).
+14. Dependencies newer than upstream's: when a test fails because Arch ships a newer version of a declared dependency than upstream's lock file/pins (an official package or one by another maintainer, e.g. python-cryptography 51 rejecting the empty SubjectAlternativeName that python-trustme builds for python-pyqwest's mTLS test), it is NOT a broken package to report and never a reason for `routine-skip`: fix it in the PR with a sed (or `.patch`) of upstream's tests or source in prepare(), with a one-line comment above it naming the package and version and what changed. Prefer upstream's own later fix commit when one exists. Commit "Fix tests".
 
 ## Layout conventions
 - PKGBUILD layout (new packages and every PR you touch, in an "Update syntax" commit):
