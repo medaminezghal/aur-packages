@@ -2,7 +2,7 @@
 
 _name=openai-agents
 pkgname=python-$_name
-pkgver=0.24.0
+pkgver=0.28.0
 pkgrel=1
 pkgdesc="OpenAI Agents SDK."
 arch=('any')
@@ -16,6 +16,7 @@ depends=('python'
          'python-requests'
          'python-websockets'
          'python-mcp'
+         'python-certifi'
          'python-httpx2'
          'python-pyjwt'
          'python-python-multipart'
@@ -30,6 +31,7 @@ checkdepends=('python-pytest'
               'python-pytest-xdist'
               'mkdocs'
               'python-pymdown-extensions'
+              'python-pygments'
               'python-inline-snapshot'
               'python-graphviz'
               'python-fastapi'
@@ -42,6 +44,8 @@ checkdepends=('python-pytest'
               'python-grpcio'
               'python-pymongo'
               'python-twilio'
+              'python-a2a-sdk'
+              'python-sse-starlette'
               'python-numpy'
               'litellm'
               'python-filelock'
@@ -51,12 +55,15 @@ checkdepends=('python-pytest'
               'python-docker'
               'python-e2b'
               'python-h2'
-              'python-pygments'
-              'python-runloop_api_client'
               'python-vercel-sandbox'
               'python-cbor2'
               'git')
-optdepends=('python-numpy: voice'
+optdepends=('python-a2a-sdk: a2a'
+            'python-sse-starlette: a2a'
+            'python-starlette: a2a'
+            'python-protobuf: a2a'
+
+            'python-numpy: voice'
             'python-websockets: voice'
 
             'python-graphviz: viz'
@@ -109,8 +116,6 @@ optdepends=('python-numpy: voice'
             'python-protobuf: modal'
             'python-pygments: modal'
 
-            'python-runloop_api_client: runloop'
-
             'python-vercel-sandbox: vercel'
             'python-cbor2: vercel'
 
@@ -121,9 +126,15 @@ optdepends=('python-numpy: voice'
             'python-protobuf: temporal'
             'python-pygments: temporal')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-        'worker-os.patch')
-sha256sums=('ac86357b9453d84a20565f2e80ba29df441e37a2f12a1b1c18d0be51109748de'
-            '747579a1b48742e083e716991c7cc4d9c9d15cb0ea86b0dbb5c32361be38c150')
+        'worker-os.patch'
+        'cryptography-51.patch'
+        'vercel-sandbox-1.patch'
+        'idna-3.22.patch')
+sha256sums=('811561186e4ba924be60e9bf320fca8b84592098cfc4bd594fc44873d82525d4'
+            '747579a1b48742e083e716991c7cc4d9c9d15cb0ea86b0dbb5c32361be38c150'
+            'c8f6d91c78dcb8cd67ab63ca6de11aab65752aeddc893fa27dd516e64d30392b'
+            '6b66fa24b4f93902f0f8ca53c0e89783c3bfaa046a2a291448214ec1b510e6d0'
+            '92c617db7bb734d82ef387d3e7e2ab11b4a08a3648096c8b5b7901044ff74852')
 
 prepare() {
   cd "$_name-python-$pkgver"
@@ -131,6 +142,12 @@ prepare() {
   sed -i 's|_BlockedMessageStringSubclass("custom")\]|pytest.param(_BlockedMessageStringSubclass("custom"), id="string-subclass")]|' tests/test_run_config.py
   # Give the worker tests their own copy of os, as pytest 9.2's output capture calls the os.fstat they replace
   patch -Np1 -i ../worker-os.patch
+  # python-cryptography 51 moved Fernet to Rust, so the TTL tests freeze time.time() through a Python wrapper, and BOM-prefixed tokens no longer authenticate
+  patch -Np1 -i ../cryptography-51.patch
+  # python-vercel-sandbox 1.x returns command output as bytes, streams commands as CBOR and retries 5xx responses itself
+  patch -Np1 -i ../vercel-sandbox-1.patch
+  # python-idna 3.22 stores the rejected label in the error's text attribute, so redact it too
+  patch -Np1 -i ../idna-3.22.patch
 }
 
 build() {
@@ -144,10 +161,9 @@ check() {
     --disable-warnings
   )
   cd "$_name-python-$pkgver"
-  local wheel
-  wheel=$(ls dist/*.whl)
-  bsdtar -xf "$wheel" -C src '*.dist-info/*'
-  PYTHONPATH=$PWD/src OPENAI_API_KEY=fake-for-tests pytest "${pytest_options[@]}" tests
+  python -m venv --system-site-packages test-env
+  test-env/bin/python -m installer dist/*.whl
+  OPENAI_API_KEY=fake-for-tests test-env/bin/python -P -m pytest "${pytest_options[@]}" tests
 }
 
 package() {
