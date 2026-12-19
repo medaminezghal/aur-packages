@@ -63,7 +63,7 @@ package() {
   install -d "$pkgdir"/usr/lib/$pkgname "$pkgdir"/usr/bin
   cp -a build/linux/x64/release/bundle/. "$pkgdir"/usr/lib/$pkgname/
   # For Android only, and it would ask for Java here
-  rm "$pkgdir"/usr/lib/$pkgname/lib/libdartjni.so
+  rm -f "$pkgdir"/usr/lib/$pkgname/lib/libdartjni.so
   ln -s /usr/lib/$pkgname/$pkgname "$pkgdir"/usr/bin/$pkgname
   install -Dm644 packaging/linux/$_id.desktop -t "$pkgdir"/usr/share/applications/
   install -d "$pkgdir"/usr/share/metainfo
