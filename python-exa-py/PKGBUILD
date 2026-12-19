@@ -42,9 +42,10 @@ check() {
     --disable-warnings
     --override-ini="addopts="
     --asyncio-mode=auto
+    --fake-api
   )
   cd "$_name-$pkgver"
-  PYTHONPATH=$PWD pytest "${pytest_options[@]}" tests
+  PYTHONPATH=$PWD pytest "${pytest_options[@]}" tests/unit tests/integration
 }
 
 package() {
