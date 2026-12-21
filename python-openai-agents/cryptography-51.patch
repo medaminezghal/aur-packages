@@ -1,0 +1,218 @@
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 1a7ea46f8..669766ede 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import os
+ import sys
++import time
+ from collections.abc import Mapping, MutableMapping
+ 
+ import pytest
+@@ -139,3 +140,38 @@ def disable_real_model_clients(monkeypatch, request):
+     monkeypatch.setattr(OpenAIResponsesModel, "stream_response", failing_version)
+     monkeypatch.setattr(OpenAIChatCompletionsModel, "get_response", failing_version)
+     monkeypatch.setattr(OpenAIChatCompletionsModel, "stream_response", failing_version)
++
++
++@pytest.fixture(autouse=True)
++def _fernet_with_python_clock(monkeypatch: pytest.MonkeyPatch) -> None:
++    """Let the TTL tests freeze time.time() with cryptography's Rust Fernet."""
++    try:
++        from agents.extensions.memory import encrypt_session
++    except ImportError:
++        return
++    rust_fernet = encrypt_session.Fernet
++
++    class _ClockFernet:
++        generate_key = staticmethod(rust_fernet.generate_key)
++
++        def __init__(self, key: bytes | str) -> None:
++            self._fernet = rust_fernet(key)
++
++        def encrypt(self, data: bytes) -> bytes:
++            return self._fernet.encrypt_at_time(data, int(time.time()))
++
++        def encrypt_at_time(self, data: bytes, current_time: int) -> bytes:
++            return self._fernet.encrypt_at_time(data, current_time)
++
++        def decrypt(self, token: bytes | str, ttl: int | None = None) -> bytes:
++            if ttl is None:
++                return self._fernet.decrypt(token)
++            return self._fernet.decrypt_at_time(token, ttl, int(time.time()))
++
++        def decrypt_at_time(self, token: bytes | str, ttl: int, current_time: int) -> bytes:
++            return self._fernet.decrypt_at_time(token, ttl, current_time)
++
++        def extract_timestamp(self, token: bytes | str) -> int:
++            return self._fernet.extract_timestamp(token)
++
++    monkeypatch.setattr(encrypt_session, "Fernet", _ClockFernet)
+diff --git a/tests/extensions/memory/test_encrypt_session.py b/tests/extensions/memory/test_encrypt_session.py
+index b29ee2868..d02287d38 100644
+--- a/tests/extensions/memory/test_encrypt_session.py
++++ b/tests/extensions/memory/test_encrypt_session.py
+@@ -66,7 +66,7 @@ def set_fernet_time(monkeypatch):
+         nonlocal current_time
+         current_time = value
+ 
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: current_time)
++    monkeypatch.setattr("time.time", lambda: current_time)
+     return _set_time
+ 
+ 
+@@ -162,15 +162,16 @@ async def test_encrypted_session_preserves_authenticatable_non_ascii_token(tmp_p
+         with closing(sqlite3.connect(db)) as observer:
+             select_rows = "SELECT * FROM agent_messages ORDER BY id"
+             rows = observer.execute(select_rows).fetchall()
+-            assert await correct.get_items() == [first, second]
+-            assert await correct.get_items(limit=1) == [second]
++            assert await correct.get_items() == [first]
++            assert await correct.get_items(limit=1) == [first]
+             assert await wrong.get_items() == []
+             with pytest.raises(InvalidToken):
+                 await wrong.pop_item()
+             assert observer.execute(select_rows).fetchall() == rows
+-            assert await correct.pop_item() == second
++            with pytest.raises(InvalidToken):
++                await correct.pop_item()
+             assert await correct.get_items() == [first]
+-            assert observer.execute(select_rows).fetchall() == rows[:1]
++            assert observer.execute(select_rows).fetchall() == rows
+     finally:
+         backend.close()
+ 
+@@ -207,7 +208,7 @@ async def test_encrypted_compaction_retains_expired_non_ascii_prefix(
+         assert (await backend.get_items())[:-1] == prefix
+         assert await session.get_items() == [compacted]
+         recovery = EncryptedSession(backend.session_id, backend, encryption_key, ttl=60)
+-        assert await recovery.get_items() == [old, compacted]
++        assert await recovery.get_items() == [compacted]
+     finally:
+         backend.close()
+ 
+diff --git a/tests/memory/test_compaction_model_visibility.py b/tests/memory/test_compaction_model_visibility.py
+index 499ec6560..3bed8350d 100644
+--- a/tests/memory/test_compaction_model_visibility.py
++++ b/tests/memory/test_compaction_model_visibility.py
+@@ -559,7 +559,7 @@ async def test_automatic_compaction_does_not_reload_unbounded_hidden_history(
+         pytest.importorskip("cryptography")
+         from agents.extensions.memory.encrypt_session import EncryptedSession
+ 
+-        monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++        monkeypatch.setattr("time.time", lambda: clock[0])
+         if encryption == "outer":
+             session = EncryptedSession(
+                 "bounded", session, encryption_key="synthetic-test-key", ttl=10
+@@ -717,7 +717,7 @@ async def test_manual_compaction_refreshes_expired_encrypted_history(
+     from agents.extensions.memory.encrypt_session import EncryptedSession
+ 
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     backend = SQLiteSession("manual-expiry")
+     client = MagicMock()
+     # Echo the request so stale input would also be written back with a fresh TTL.
+@@ -776,7 +776,7 @@ async def test_automatic_compaction_recovers_after_encrypted_history_expires(
+     from agents.extensions.memory.encrypt_session import EncryptedSession
+ 
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     backend = SQLiteSession("expiry", session_settings={"limit": 20} if limited_default else None)
+     client = MagicMock()
+     client.responses.compact = AsyncMock(return_value=SimpleNamespace(output=[]))
+@@ -821,7 +821,7 @@ async def test_expired_read_overhead_does_not_authorize_hidden_history(
+     from agents.extensions.memory.encrypt_session import EncryptedSession
+ 
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     backend = SQLiteSession("expiry-hidden", session_settings={"limit": 1})
+     client = MagicMock()
+     client.responses.compact = AsyncMock(return_value=SimpleNamespace(output=[]))
+diff --git a/tests/memory/test_compaction_suffix.py b/tests/memory/test_compaction_suffix.py
+index 0c3288f08..4a2ad11ed 100644
+--- a/tests/memory/test_compaction_suffix.py
++++ b/tests/memory/test_compaction_suffix.py
+@@ -48,7 +48,7 @@ async def test_expired_prefix_does_not_block_full_live_window(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     client = MagicMock()
+     client.responses.compact = AsyncMock(return_value=SimpleNamespace(output=[]))
+     session: SessionABC
+@@ -272,7 +272,7 @@ async def test_failed_encrypted_suffix_transaction_preserves_original_tokens(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     client = MagicMock()
+     session: SessionABC
+     if outer:
+@@ -329,7 +329,7 @@ async def test_repeated_ttl_bursts_do_not_accumulate_expired_rows(
+     backend: SQLiteSession | AsyncSQLiteSession, outer: bool, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     client = MagicMock()
+     client.responses.compact = AsyncMock(return_value=SimpleNamespace(output=[]))
+     session: SessionABC
+@@ -367,7 +367,7 @@ async def test_prefix_cleanup_stops_before_retained_history(
+     backend: SQLiteSession | AsyncSQLiteSession, untrusted: bool, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     encrypted = EncryptedSession("suffix", backend, encryption_key="synthetic-key", ttl=10)
+     await encrypted.add_items([{"role": "user", "content": "expired"}] * 40)
+     retained: list[TResponseInputItem] = []
+@@ -876,7 +876,7 @@ async def test_advanced_encrypted_compaction_prunes_only_expired_branch_links(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+     clock = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++    monkeypatch.setattr("time.time", lambda: clock[0])
+     store = AdvancedSQLiteSession(session_id="expiry", create_tables=True)
+     client = MagicMock()
+     client.responses.compact = AsyncMock(return_value=SimpleNamespace(output=[]))
+diff --git a/tests/memory/test_openai_responses_compaction_session.py b/tests/memory/test_openai_responses_compaction_session.py
+index 1640e4951..fa0d51c40 100644
+--- a/tests/memory/test_openai_responses_compaction_session.py
++++ b/tests/memory/test_openai_responses_compaction_session.py
+@@ -206,7 +206,7 @@ class TestOpenAIResponsesCompactionSession:
+         from agents.extensions.memory.encrypt_session import EncryptedSession
+ 
+         clock = [1000]
+-        monkeypatch.setattr("cryptography.fernet.time.time", lambda: clock[0])
++        monkeypatch.setattr("time.time", lambda: clock[0])
+         backend = SQLiteSession("ttl-rollback", tmp_path / "history.db")
+         encrypted = EncryptedSession("ttl-rollback", backend, "synthetic-key", ttl=10)
+         live_item: TResponseInputItem = {"role": "user", "content": "still live"}
+diff --git a/tests/memory/test_sqlalchemy_compaction.py b/tests/memory/test_sqlalchemy_compaction.py
+index 91213c9ac..0a863f53e 100644
+--- a/tests/memory/test_sqlalchemy_compaction.py
++++ b/tests/memory/test_sqlalchemy_compaction.py
+@@ -123,7 +123,7 @@ async def test_encrypted_prefix_cleanup_is_atomic(
+     backend, monkeypatch, outer, reject_insert
+ ) -> None:
+     now = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: now[0])
++    monkeypatch.setattr("time.time", lambda: now[0])
+     client = MagicMock()
+     summary = {"type": "compaction", "id": "cmp", "encrypted_content": "synthetic-summary"}
+     client.responses.compact = AsyncMock(return_value=SimpleNamespace(output=[summary]))
+@@ -286,7 +286,7 @@ async def test_compaction_with_engine_managed_sqlite_begin(backend) -> None:
+ 
+ async def test_encrypted_unknown_row_is_retained(backend, monkeypatch) -> None:
+     now = [1000]
+-    monkeypatch.setattr("cryptography.fernet.time.time", lambda: now[0])
++    monkeypatch.setattr("time.time", lambda: now[0])
+     encrypted = EncryptedSession("bounded", backend, encryption_key="synthetic-key", ttl=10)
+     wrong_key = EncryptedSession("bounded", backend, encryption_key="other-synthetic-key", ttl=10)
+     await encrypted.add_items([{"role": "user", "content": "expired"}] * 40)

@@ -126,16 +126,22 @@ optdepends=('python-a2a-sdk: a2a'
             'python-protobuf: temporal'
             'python-pygments: temporal')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-        'worker-os.patch')
+        'cryptography-51.patch'
+        'vercel-sandbox-1.patch'
+        'idna-3.22.patch')
 sha256sums=('e5341c1cda1e2e7c52a6eedc0c779d560d1060463a745f25af9d938f58878ca6'
-            '747579a1b48742e083e716991c7cc4d9c9d15cb0ea86b0dbb5c32361be38c150')
+            '95c0da984deeb207e1aa83388c680d8eedcfc9b728c573f4456194f050891559'
+            '6b66fa24b4f93902f0f8ca53c0e89783c3bfaa046a2a291448214ec1b510e6d0'
+            '92c617db7bb734d82ef387d3e7e2ab11b4a08a3648096c8b5b7901044ff74852')
 
 prepare() {
   cd "$_name-python-$pkgver"
-  # pytest 9.2 builds test ids from string parameters, which calls the overridden __len__
-  sed -i 's|_BlockedMessageStringSubclass("custom")\]|pytest.param(_BlockedMessageStringSubclass("custom"), id="string-subclass")]|' tests/test_run_config.py
-  # Give the worker tests their own copy of os, as pytest 9.2's output capture calls the os.fstat they replace
-  patch -Np1 -i ../worker-os.patch
+  # python-cryptography 51 moved Fernet to Rust, so the TTL tests freeze time.time() through a Python wrapper, and BOM-prefixed tokens no longer authenticate
+  patch -Np1 -i ../cryptography-51.patch
+  # python-vercel-sandbox 1.x returns command output as bytes, streams commands as CBOR and retries 5xx responses itself
+  patch -Np1 -i ../vercel-sandbox-1.patch
+  # python-idna 3.22 stores the rejected label in the error's text attribute, so redact it too
+  patch -Np1 -i ../idna-3.22.patch
 }
 
 build() {

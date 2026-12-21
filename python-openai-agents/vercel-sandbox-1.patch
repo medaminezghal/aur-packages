@@ -1,0 +1,108 @@
+diff --git a/src/agents/extensions/sandbox/vercel/mounts.py b/src/agents/extensions/sandbox/vercel/mounts.py
+index 844f5a7..94df235 100644
+--- a/src/agents/extensions/sandbox/vercel/mounts.py
++++ b/src/agents/extensions/sandbox/vercel/mounts.py
+@@ -20,7 +20,7 @@ from ....sandbox.session.base_sandbox_session import BaseSandboxSession
+ from ....sandbox.session.runtime_helpers import RESOLVE_WORKSPACE_PATH_COMMAND
+ from ....sandbox.types import ExecResult
+ from ....sandbox.workspace_paths import sandbox_path_str
+-from .sandbox import VercelSandboxSession
++from .sandbox import VercelSandboxSession, _output_bytes
+ 
+ _MOUNTPOINT_BINARY = "/usr/bin/mount-s3"
+ _MOUNTPOINT_PACKAGE = "mount-s3"
+@@ -63,8 +63,8 @@ async def _run_vercel_command(
+                 args,
+                 sudo=sudo,
+             )
+-            stdout = (await finished.stdout()).encode("utf-8")
+-            stderr = (await finished.stderr()).encode("utf-8")
++            stdout = _output_bytes(await finished.stdout())
++            stderr = _output_bytes(await finished.stderr())
+             return ExecResult(stdout=stdout, stderr=stderr, exit_code=finished.exit_code)
+ 
+         return await asyncio.wait_for(run_and_collect_output(), timeout=timeout)
+@@ -153,8 +153,8 @@ async def _run_credentialed_mount_command(
+                     env=env,
+                     sudo=True,
+                 )
+-                stdout = (await finished.stdout()).encode("utf-8")
+-                stderr = (await finished.stderr()).encode("utf-8")
++                stdout = _output_bytes(await finished.stdout())
++                stderr = _output_bytes(await finished.stderr())
+             except asyncio.CancelledError as error:
+                 discard_mount_source_exception(error)
+                 raise asyncio.CancelledError() from None
+diff --git a/src/agents/extensions/sandbox/vercel/sandbox.py b/src/agents/extensions/sandbox/vercel/sandbox.py
+index 14f616f..a163766 100644
+--- a/src/agents/extensions/sandbox/vercel/sandbox.py
++++ b/src/agents/extensions/sandbox/vercel/sandbox.py
+@@ -236,6 +236,10 @@ def _serialize_network_policy(value: NetworkPolicy | None) -> object | None:
+     return cast(object | None, _NETWORK_POLICY_ADAPTER.dump_python(value, mode="json"))
+ 
+ 
++def _output_bytes(output: str | bytes) -> bytes:
++    return output.encode("utf-8") if isinstance(output, str) else output
++
++
+ def _vercel_s3_mounts(manifest: Manifest) -> list[S3Mount]:
+     mounts: list[S3Mount] = []
+     for mount, _mount_path in manifest.mount_targets():
+@@ -1191,8 +1195,8 @@ class VercelSandboxSession(BaseSandboxSession):
+                 normalized[1:],
+                 cwd=self.state.manifest.root,
+             )
+-            stdout = (await finished.stdout()).encode("utf-8")
+-            stderr = (await finished.stderr()).encode("utf-8")
++            stdout = _output_bytes(await finished.stdout())
++            stderr = _output_bytes(await finished.stderr())
+             return ExecResult(stdout=stdout, stderr=stderr, exit_code=finished.exit_code)
+ 
+         try:
+diff --git a/tests/extensions/sandbox/test_vercel_provider_contract.py b/tests/extensions/sandbox/test_vercel_provider_contract.py
+index cb93602..7892097 100644
+--- a/tests/extensions/sandbox/test_vercel_provider_contract.py
++++ b/tests/extensions/sandbox/test_vercel_provider_contract.py
+@@ -63,6 +63,7 @@ def provider_wire(monkeypatch):
+     import json
+     from types import SimpleNamespace
+ 
++    import cbor2
+     import httpx2 as httpx
+     from vercel.sandbox import SandboxClient
+ 
+@@ -166,13 +167,19 @@ def provider_wire(monkeypatch):
+                     "sessionId": session_id,
+                     "startedAt": 1,
+                 }
+-                lines = [
+-                    {"command": command},
+-                    {"stream": "stdout", "data": "synthetic stdout"},
+-                    {"stream": "stderr", "data": "synthetic stderr"},
+-                    {"command": {**command, "exitCode": 7}},
++                items = [
++                    [0x80, command],
++                    [1, b"synthetic stdout"],
++                    [2, b"synthetic stderr"],
++                    [0x80, {**command, "exitCode": 7}],
+                 ]
+-                return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines))
++                return httpx.Response(
++                    200,
++                    headers={
++                        "content-type": "application/vnd.vercel.sandbox.command-stream+cbor-seq"
++                    },
++                    content=b"".join(cbor2.dumps(item) for item in items),
++                )
+         if path.startswith("v2/sandboxes/"):
+             name = path.removeprefix("v2/sandboxes/")
+             state = wire.sandboxes.get(name)
+@@ -394,7 +401,7 @@ async def test_installed_provider_failed_delete_keeps_cleanup_retryable(provider
+ 
+     client = _agents_client()
+     session = await client.create(options=VercelSandboxClientOptions())
+-    provider_wire.stop_failures = 1
++    provider_wire.stop_failures = 3
+     with pytest.raises(SandboxApiError) as failure:
+         await client.delete(session)
+     assert failure.value.status_code == 503
