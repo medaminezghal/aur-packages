@@ -22,6 +22,7 @@ checkdepends=('python-pytest'
               'python-yarl'
               'python-smithy-cbor'
               'python-urllib3'
+              'python-smithy-aws-checksums'
               'python-smithy-aws-event-stream'
               'python-smithy-json')
 source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$_name/v$pkgver.tar.gz")
