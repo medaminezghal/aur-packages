@@ -53,13 +53,13 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "Caddyfile.example")
 sha256sums=('b664dd1df79b07a73c9b40b96a42d9cce1f16c92ad5951538315c16a67246f63'
             '7d3923ed9fd16d83a3736a53fbf96babb83f11fc471cca925e2acb9b52e20051'
-            'ce0478ccb8fbef7699fe88dc68cf3f81d1733a25d015c70c6b27e4d7f561dec4'
+            'abc4b7d6a2b4c34df4a3b751f8e1b7da8cce4ecea106213c64fb8c0fa3fb7453'
             '2a4d8671607b7a29db71b619077ef0186fba483216f1906eff56d41cd0bdc22b'
-            '071317aa6d46b86714cb4a8713be9bb1129e8e0b6cd27271c586a04963bb2dff'
-            'fd8d927095109020edf48989611ae9d053f969aaf70f2eb4ba6483642e43af32'
+            '64afb874857d78d111948f9b0c4ab0a6e10b2ee3a4fcdf2e6d8cc8f64c0d4ed2'
+            'a06dca5c058d93cbb73854162dae40414e6dac2ca95420cf993bdfec75da395e'
             '0cf8b5f6e154a8024390dd1ca0c60e4eadd9bfa7ee2726a1e78eafbfcdd0cad4'
-            'a5f5a1db0f46195b7ce3b5dbde2926480413fd8bd13cee07f08afd07681b4e23'
-            'b6a78eb74c64a460f8e8ee08ed00fb9245c513a77ceb016c70e4ef1fb631d87e')
+            '534ad1283ac18e5167b86711ab39f61e9f140e0f0adc4513213d006328bb2ecd'
+            '170347e740d40f7f6cfa204a02a489ce630e55b6a657fb76e44b9629edda972a')
 
 prepare() {
   cd "$pkgname-$pkgver"
