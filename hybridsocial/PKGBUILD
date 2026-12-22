@@ -14,14 +14,14 @@ depends=('ffmpeg'
          'ncurses'
          'nodejs'
          'openssl'
+         'perl-image-exiftool'
          'zlib')
 makedepends=('elixir'
              'erlang'
              'git'
              'npm')
 checkdepends=('postgresql'
-              'valkey'
-              'perl-image-exiftool')
+              'valkey')
 optdepends=('postgresql: local database'
 
             'valkey: local cache'
@@ -29,8 +29,6 @@ optdepends=('postgresql: local database'
             'nats-server: events between servers'
 
             'postgresql-libs: database backups from the admin panel'
-
-            'perl-image-exiftool: remove location data from uploads'
 
             'libvips: image optimization of uploads'
 
