@@ -20,12 +20,17 @@ makedepends=('elixir'
              'git'
              'npm')
 checkdepends=('postgresql'
-              'valkey')
+              'valkey'
+              'perl-image-exiftool')
 optdepends=('postgresql: local database'
 
             'valkey: local cache'
 
             'nats-server: events between servers'
+
+            'postgresql-libs: database backups from the admin panel'
+
+            'perl-image-exiftool: remove location data from uploads'
 
             'libvips: image optimization of uploads'
 
