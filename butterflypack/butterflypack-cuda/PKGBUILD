@@ -25,6 +25,7 @@ depends=('python'
          'parsec-cuda'
          'magma-cuda'
          'cuda'
+         'nvidia-utils'
          'nccl')
 makedepends=('cmake'
              'gcc-fortran'
