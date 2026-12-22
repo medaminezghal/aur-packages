@@ -48,6 +48,8 @@ prepare() {
   patch -Np1 -i ../magma-offset-precisions.patch
   # MAGMA single precision uses sizeof_float, which MAGMA_utilities.f90 calls sizeof_real
   grep -rlZ sizeof_float . | xargs -0 sed -i 's/sizeof_float/sizeof_real/g'
+  # Make the is_complex_scalar specialization inline, since GCC 16 exports it from every object that includes the header (multiple definitions when linking)
+  sed -i 's/^template<> constexpr bool is_complex_scalar/template<> inline constexpr bool is_complex_scalar/' GPU_BACKEND/gpu_common/device_scalar.hpp
 }
 
 build() {
