@@ -8,7 +8,9 @@ pkgdesc="Mathematical software for rapidly solving large-scale dense linear syst
 arch=('x86_64')
 url="https://github.com/liuyangzhuan/$_name"
 license=('BSD-3-Clause-LBNL')
-depends=('glibc'
+depends=('python'
+         'python-numpy'
+         'glibc'
          'libgcc'
          'libgfortran'
          'libgomp'
@@ -19,8 +21,6 @@ depends=('glibc'
          'scalapack'
          'zfp'
          'fftw'
-         'python'
-         'python-numpy'
          'parsec')
 makedepends=('cmake'
              'gcc-fortran'
