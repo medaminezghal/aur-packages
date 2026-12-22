@@ -96,7 +96,6 @@ package() {
   cd "$pkgname-$pkgver"
   install -d "$pkgdir"/usr/lib/$pkgname/frontend
   cp -a backend/_build/prod/rel/$pkgname "$pkgdir"/usr/lib/$pkgname/backend
-  # The build's cookie would be the same on every server: it is set in hybridsocial.env instead
   rm "$pkgdir"/usr/lib/$pkgname/backend/releases/COOKIE
   cp -a frontend/build frontend/node_modules frontend/package.json "$pkgdir"/usr/lib/$pkgname/frontend/
   install -Dm755 docker/generate-secrets.sh -t "$pkgdir"/usr/share/$pkgname/
