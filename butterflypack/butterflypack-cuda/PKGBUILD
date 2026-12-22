@@ -34,9 +34,11 @@ optdepends=('python-mpi4py: run the Python interface on several MPI processes')
 provides=("butterflypack=$pkgver")
 conflicts=('butterflypack')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-        'magma-offset-precisions.patch')
+        'magma-offset-precisions.patch'
+        'device-gemm-before-sm80.patch')
 sha256sums=('2da6962ae22cd1f136cf2b2982b6789f561bb455fadeb97c5b9df068f1139112'
-            '1a9c3789fd0698b8d12b65efdb76679f4010a42e33b15cfad0c199ac6a90537e')
+            '1a9c3789fd0698b8d12b65efdb76679f4010a42e33b15cfad0c199ac6a90537e'
+            'fac301ac1b659822a464024bf874772c6f785e4990bd54a1f1c208c8618e8feb')
 
 prepare() {
   cd "$_name-$pkgver"
@@ -48,6 +50,8 @@ prepare() {
   patch -Np1 -i ../magma-offset-precisions.patch
   # MAGMA single precision uses sizeof_float, which MAGMA_utilities.f90 calls sizeof_real
   grep -rlZ sizeof_float . | xargs -0 sed -i 's/sizeof_float/sizeof_real/g'
+  # Replace the FP64 tensor-core and cp.async instructions of the GPU backend's GEMM with ordinary ones before sm_80, which doesn't have them (ptxas stops on sm_75)
+  patch -Np1 -i ../device-gemm-before-sm80.patch
   # Make the is_complex_scalar specialization inline, since GCC 16 exports it from every object that includes the header (multiple definitions when linking)
   sed -i 's/^template<> constexpr bool is_complex_scalar/template<> inline constexpr bool is_complex_scalar/' GPU_BACKEND/gpu_common/device_scalar.hpp
 }
@@ -74,7 +78,7 @@ build() {
                         -DTPL_ZFP_INCLUDE=/usr/include
                         -DCUDAToolkit_ROOT=/opt/cuda
                         -DCMAKE_CUDA_COMPILER=/opt/cuda/bin/nvcc
-                        -DCMAKE_CUDA_ARCHITECTURES=80
+                        -DCMAKE_CUDA_ARCHITECTURES=all
                         -Denable_h2_gpu=ON
                         -DTPL_H2_MAGMA_LIBRARIES=/opt/cuda/targets/x86_64-linux/lib/libmagma.so
                         -DTPL_H2_MAGMA_INCLUDE_DIRS=/opt/cuda/targets/x86_64-linux/include
