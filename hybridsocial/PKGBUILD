@@ -66,10 +66,6 @@ prepare() {
   # Bind the API to loopback only: it is reached through the reverse proxy, as in upstream's compose file
   sed -i 's/ip: {0, 0, 0, 0, 0, 0, 0, 0}/ip: {127, 0, 0, 1}/' backend/config/runtime.exs
   cp frontend/svelte.config.node.js frontend/svelte.config.js
-  # The fixture's fixed publish date is now past the 24h edit window of remote posts: upstream's later fix (published now)
-  sed -i 's|"published" => "2026-11-13T10:00:00Z",|"published" => DateTime.utc_now() \|> DateTime.to_iso8601(),|' backend/test/hybridsocial/federation/remote_media_only_test.exs
-  # A raw unique_integer can push test handles past 20 characters: upstream's later fix (a base-36 suffix of at most 4 characters)
-  sed -i 's|uniq = :erlang.unique_integer(\[:positive\])$|uniq = :erlang.unique_integer([:positive]) \|> rem(36 ** 4) \|> Integer.to_string(36) \|> String.downcase()|' backend/test/hybridsocial_web/controllers/crawler_controller_test.exs
 }
 
 build() {
@@ -86,8 +82,10 @@ build() {
 }
 
 check() {
-  cd "$pkgname-$pkgver/backend"
-  export MIX_HOME="$srcdir"/mix HEX_HOME="$srcdir"/hex MIX_ENV=test
+  cd "$pkgname-$pkgver/frontend"
+  node --test scripts/user-stream.test.mjs scripts/theme-vars.test.mjs
+  cd ../backend
+  export MIX_HOME="$srcdir"/mix HEX_HOME="$srcdir"/hex MIX_ENV=test PATH="$PATH:/usr/bin/vendor_perl"
   mix deps.get
   initdb -D "$srcdir"/pgdata -U hybridsocial --auth=trust
   pg_ctl -D "$srcdir"/pgdata -o "-k $srcdir -c listen_addresses=localhost" -w start
