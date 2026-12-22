@@ -33,7 +33,11 @@ checkdepends=('python-pyyaml'
               'python-websockets'
               'python-zstandard'
               'python-google-auth')
-optdepends=('python-google-auth: gcp'
+optdepends=('python-livekit: voice-agents'
+            'python-numpy: voice-agents'
+            'python-pyaudio: voice-agents'
+
+            'python-google-auth: gcp'
             'python-requests: gcp'
 
             'python-mcp: mcp'
