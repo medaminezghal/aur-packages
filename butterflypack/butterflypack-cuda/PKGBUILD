@@ -72,7 +72,7 @@ build() {
                         -DTPL_ZFP_INCLUDE=/usr/include
                         -DCUDAToolkit_ROOT=/opt/cuda
                         -DCMAKE_CUDA_COMPILER=/opt/cuda/bin/nvcc
-                        -DCMAKE_CUDA_ARCHITECTURES=all
+                        -DCMAKE_CUDA_ARCHITECTURES=80
                         -Denable_h2_gpu=ON
                         -DTPL_H2_MAGMA_LIBRARIES=/opt/cuda/targets/x86_64-linux/lib/libmagma.so
                         -DTPL_H2_MAGMA_INCLUDE_DIRS=/opt/cuda/targets/x86_64-linux/include
