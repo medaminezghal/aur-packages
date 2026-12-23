@@ -2,7 +2,7 @@
 
 _name=parsec
 pkgname=parsec-sycl
-pkgver=4.0.2411
+pkgver=5.0.2612
 pkgrel=1
 pkgdesc="Generic framework for architecture aware scheduling and management of micro-tasks on distributed many-core heterogeneous architectures (with SYCL)"
 arch=('x86_64')
@@ -44,7 +44,7 @@ conflicts=('parsec')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/$_name-$pkgver.tar.gz"
         'use-python-build-installer.patch'
         'sde-cmake-config.patch')
-sha256sums=('8b2d7a3b556cd382fda2cd6dc326909bea290a4ff87e64025579c9a0f539eb95'
+sha256sums=('e4491c11ff5c10796a01244460e3986fe0836c2d4af31cbff333e85e131d157b'
             '602834fbc4ca080af6e31ca942301b89ae0d33089421bc9f9ce70b81d004e170'
             '40f836f4246c04a043cee49f371e8f5eb06a55f6ec8c7d9360c7a97a46eff7ca')
 
