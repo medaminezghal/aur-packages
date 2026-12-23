@@ -11,12 +11,10 @@ url="$_repo/tree/main/packages/python-sdk"
 license=('MIT')
 depends=('python'
          'python-dateutil'
-         'python-wcmatch'
          'python-protobuf-py'
          'python-httpx'
          'python-h2'
          'python-attrs'
-         'python-packaging'
          'python-typing_extensions'
          'python-rich'
          'python-connectrpc'
