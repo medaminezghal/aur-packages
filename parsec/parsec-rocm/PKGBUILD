@@ -8,7 +8,8 @@ pkgdesc="Generic framework for architecture aware scheduling and management of m
 arch=('x86_64')
 url="https://github.com/ICLDisco/$_name"
 license=('BSD-3-Clause-Open-MPI')
-depends=('glibc'
+depends=('python'
+         'glibc'
          'libgcc'
          'libgfortran'
          'libstdc++'
@@ -18,22 +19,20 @@ depends=('glibc'
          'graphviz'
          'gd'
          'libxml2'
-         'python'
          'hip-runtime-amd')
-makedepends=('cmake'
+makedepends=('python-setuptools'
+             'cython'
+             'python-build'
+             'python-installer'
+             'python-wheel'
+             'python-pandas'
+             'cmake'
              'gcc-fortran'
              'bison'
              'flex'
              'perl'
              'hipify-clang'
-             'python-build'
-             'python-installer'
-             'python-setuptools'
-             'cython'
-             'python-pandas'
              'valgrind')
-checkdepends=('python-pytables'
-              'python-networkx')
 optdepends=('python-pandas: read PaRSEC traces as tables'
             'python-pytables: convert PaRSEC traces to HDF5')
 provides=("parsec=$pkgver")
