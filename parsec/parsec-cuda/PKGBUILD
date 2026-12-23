@@ -60,6 +60,10 @@ prepare() {
   patch -Np1 -i ../cudart-link-interface.patch
   # Graphviz >= 3 gvRenderData() takes a size_t length
   sed -i 's/gvRenderData(\(gvc, [A-Za-z]*, "png", result\), length);/{ size_t len; gvRenderData(\1, \&len); *length = len; }/' tools/profiling/graph.c
+  # Ignore the PAPI SDE counters once SDE is finalized: parsec_fini() frees the AUTO arena after it and waited forever for the lock SDE keeps
+  sed -i 's/^    parsec_thread_sde_counters_t \*\(tls\|my\)_counters;$/&\n    if( NULL == parsec_papi_sde_handle ) return;/' parsec/papi_sde.c
+  # Read the taskpool id from {tp: N}, as the DOT files now print it after the keys of the task
+  sed -i 's/^\( *\)\.(?P<tpid>\[0-9\]+)  /\1.*{tp:\\s(?P<tpid>[0-9]+)/' tools/profiling/python/examples/parsec_dag.py
   # Point the Python tool symlinks in /usr/bin at /usr/libexec instead of the DESTDIR path
   sed -i 's|create_symlink \\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}|create_symlink ${CMAKE_INSTALL_PREFIX}|' tools/profiling/python/CMakeLists.txt
 }
