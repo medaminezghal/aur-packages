@@ -27,17 +27,13 @@ makedepends=('python-uv-build'
 checkdepends=('python-pytest'
               'python-pytest-asyncio'
               'python-pytest-timeout')
-source=("$_name::git+$_repo.git#tag=@$_name/python-sdk@$pkgver"
-        'connectrpc-0.13.patch')
-sha256sums=('f8f4c25225f7b47df608bad0bad88133cd55028f8903a1f3a18a7a38c924a035'
-            'e13b76328dca0ec2367fa5d5a09b126064d45fb7b79839e3dad0afdbb120c7eb')
+source=("$_name::git+$_repo.git#tag=@$_name/python-sdk@$pkgver")
+sha256sums=('f8f4c25225f7b47df608bad0bad88133cd55028f8903a1f3a18a7a38c924a035')
 
 prepare() {
   cd "$_name/packages/python-sdk"
   # Remove stale build artifacts
   git clean -dfx
-  # Add stream_type to the generated connect stubs for connectrpc 0.13
-  patch -Np1 -i ../../../connectrpc-0.13.patch
   # Use the uv_build version shipped by Arch
   sed -i '/^requires = /s/"uv_build[<>=!~][^"]*"/"uv_build"/' pyproject.toml
 }
