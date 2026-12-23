@@ -19,7 +19,9 @@ makedepends=('python-hatchling'
              'python-build'
              'python-installer')
 checkdepends=('python-pytest'
-              'python-pytest-asyncio')
+              'python-pytest-asyncio'
+              'python-hypothesis'
+              'python-trio')
 source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$_name-v$pkgver.tar.gz")
 sha256sums=('c3ccc93c53d6665010a2c232ec77964f08bf359d1968831d09524b329ccb2d94')
 
