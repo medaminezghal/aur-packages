@@ -7,7 +7,8 @@ pkgdesc="Generic framework for architecture aware scheduling and management of m
 arch=('x86_64')
 url="https://github.com/ICLDisco/$pkgname"
 license=('BSD-3-Clause-Open-MPI')
-depends=('glibc'
+depends=('python'
+         'glibc'
          'libgcc'
          'libgfortran'
          'libstdc++'
@@ -16,18 +17,18 @@ depends=('glibc'
          'papi'
          'graphviz'
          'gd'
-         'libxml2'
-         'python')
-makedepends=('cmake'
+         'libxml2')
+makedepends=('python-setuptools'
+             'cython'
+             'python-build'
+             'python-installer'
+             'python-wheel'
+             'python-pandas'
+             'cmake'
              'gcc-fortran'
              'bison'
              'flex'
              'perl'
-             'python-build'
-             'python-installer'
-             'python-setuptools'
-             'cython'
-             'python-pandas'
              'valgrind')
 checkdepends=('python-pytables'
               'python-networkx'
