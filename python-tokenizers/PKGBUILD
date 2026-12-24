@@ -8,7 +8,8 @@ pkgver=1.0.1
 pkgrel=1
 pkgdesc='Fast State-of-the-Art Tokenizers optimized for Research and Production'
 arch=('x86_64' 'aarch64' 'i686')
-url="https://github.com/huggingface/tokenizers"
+_repo="https://github.com/huggingface/$_name"
+url="$_repo/tree/main/bindings/python"
 license=('Apache-2.0')
 depends=('python'
          'python-huggingface-hub'
@@ -22,7 +23,7 @@ checkdepends=('python-numpy'
               'python-pytest'
               'python-pytorch')
 options=('!lto')
-source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('6dc5738cc23d1ca13034e50cd2c7d8c3d272340ea60bb84ca8dfa1e5ca4aca55')
 
 prepare() {
