@@ -18,10 +18,9 @@ depends=('python'
 makedepends=('python-maturin'
              'python-build'
              'python-installer')
-checkdepends=('python-pytest'
-              'python-pytest-asyncio'
-              'python-numpy'
-              'python-datasets')
+checkdepends=('python-numpy'
+              'python-pytest'
+              'python-pytorch')
 options=('!lto')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('6dc5738cc23d1ca13034e50cd2c7d8c3d272340ea60bb84ca8dfa1e5ca4aca55')
