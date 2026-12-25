@@ -61,8 +61,10 @@ optdepends=('python-litellm: full'
             'python-langchain: langchain'
             'python-langchain-core: langchain'
             'python-tqdm: langchain')
-source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('9fd2760b683631d6b9f9d7c2ade1027bed56627446c58bbebbfe35e290d2f53a')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        'mcp-2.x.patch')
+sha256sums=('9fd2760b683631d6b9f9d7c2ade1027bed56627446c58bbebbfe35e290d2f53a'
+            '179ccc40b4038ff918d9b3ce3622293d591c943744f0b3e52d8a797242834780')
 
 prepare() {
   cd "$_name-$pkgver"
@@ -70,6 +72,8 @@ prepare() {
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
   # Set the version from the release tag, as upstream's release workflow does
   sed -i "/#replace_package_version_marker/{n;s/^version=\"[^\"]*\"/version=\"$pkgver\"/;}" pyproject.toml
+  # python-mcp 2 renamed the result fields to snake_case and changed the client transports and the FastMCP server class
+  patch -Np1 -i "$srcdir"/mcp-2.x.patch
 }
 
 build() {
