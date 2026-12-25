@@ -80,6 +80,8 @@ prepare() {
   git -c protocol.file.allow=always submodule update $_name0/assistant/skills
   # Use the setuptools version shipped by Arch
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.release.toml libs/$_name1/pyproject.toml libs/$_name2/pyproject.toml tests/resources/$_name0-test-plugin/pyproject.toml
+  # python-mlflow-skinny already installs the mlflow command
+  sed -i '/^\[project.scripts\]$/,/^$/d' pyproject.release.toml
   # pytest-timeout 2.5 only accepts a number for the timeout option
   sed -i 's/^timeout = "\([0-9]*\)"$/timeout = \1.0/' pyproject.toml
   # Python 3.14 raises PicklingError instead of AttributeError for local objects
@@ -135,9 +137,9 @@ check() {
   python -m venv --system-site-packages test-env
   test-env/bin/python -m installer libs/$_name2/dist/*.whl
   test-env/bin/python -m installer libs/$_name1/dist/*.whl
-  test-env/bin/python -m installer --overwrite-existing dist/*.whl
+  test-env/bin/python -m installer dist/*.whl
   test-env/bin/python -m installer tests/resources/$_name0-test-plugin/dist/*.whl
-  export MLFLOW_HOME=$PWD MLFLOW_CONDA_HOME=/opt/miniforge MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false _MLFLOW_TESTING_TELEMETRY=true
+  export MLFLOW_HOME=$PWD MLFLOW_CONDA_HOME=/opt/miniforge MLFLOW_SERVER_ENABLE_JOB_EXECUTION=true MLFLOW_DISABLE_TELEMETRY=true
   PATH="$PWD/test-env/bin:$PATH:/opt/miniforge/bin" PYTHONPATH=$PWD test-env/bin/python -P -m pytest "${pytest_options[@]}" "${tests[@]}"
 }
 
@@ -316,5 +318,4 @@ package_python-mlflow() {
   url="$_repo"
   cd "$_name0"
   python -m installer --destdir="$pkgdir" dist/*.whl
-  rm -r "$pkgdir"/usr/bin
 }
