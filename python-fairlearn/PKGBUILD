@@ -24,7 +24,8 @@ checkdepends=('python-pytest'
               'python-matplotlib'
               'python-lightgbm-cpu-only'
               'python-polars'
-              'python-pyarrow')
+              'python-pyarrow'
+              'git')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('3884bedbdfe37c8523da00c56a65211b80c403a9a0a358e01c1c1e89a7eb917b')
 
