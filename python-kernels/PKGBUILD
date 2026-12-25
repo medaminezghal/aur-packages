@@ -2,7 +2,7 @@
 
 _name=kernels
 pkgname=python-$_name
-pkgver=0.19.1
+pkgver=0.19.3
 pkgrel=2
 pkgdesc="Download compute kernels from the Hugging Face Hub."
 arch=('x86_64' 'aarch64')
@@ -26,7 +26,8 @@ checkdepends=('python-mktestdocs'
               'python-apache-tvm-ffi'
               'python-matplotlib'
               'python-numpy'
-              'python-tabulate')
+              'python-tabulate'
+              'python-sigstore')
 optdepends=('python-matplotlib: benchmark'
             'python-numpy: benchmark'
             'python-tabulate: benchmark'
@@ -45,7 +46,7 @@ optdepends=('python-matplotlib: benchmark'
 
             'cuda: CUDA detection without PyTorch')
 source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('b0bf6abe5f1a5e7a6265d001117b403592b9f3b0c1352a2031296ed22553e991')
+sha256sums=('e5571de52714b0257040f3708d1a26a9889166e28fd93a2fba19e327727c3fb3')
 
 prepare() {
   cd "$_name-$pkgver/$_name"
@@ -64,7 +65,6 @@ check() {
   local pytest_options=(
     -vv
     --disable-warnings
-    --ignore=tests/test_validate.py
     --deselect tests/test_basic.py::test_trust_remote_code_flag_allows_untrusted
     --deselect tests/test_basic.py::test_trust_remote_code_allowlist_allows_untrusted
     --deselect tests/test_layer.py::test_missing_kernel_build_falls_back
