@@ -7,7 +7,7 @@ _name0=mlflow
 pkgbase=python-$_name0
 pkgname=(python-$_name0-$_name2 python-$_name0-$_name1 python-$_name0)
 pkgver=3.19.0
-pkgrel=1
+pkgrel=2
 arch=('any')
 _repo='https://github.com/mlflow/mlflow'
 license=('Apache-2.0')
@@ -202,7 +202,7 @@ package_python-mlflow-skinny() {
               'python-google-cloud-storage: databricks'
               'python-boto3: databricks'
               'python-botocore: databricks'
-              'python-databricks-agent: databricks'
+              'python-databricks-agents: databricks'
 
               'python-boto3: gateway'
               'python-slowapi: gateway'
@@ -281,7 +281,7 @@ package_python-mlflow() {
               'python-google-cloud-storage: databricks'
               'python-boto3: databricks'
               'python-botocore: databricks'
-              'python-databricks-agent: databricks'
+              'python-databricks-agents: databricks'
 
               'python-boto3: gateway'
               'python-slowapi: gateway'
