@@ -27,6 +27,8 @@ checkdepends=('python-pytest'
               'python-pandas'
               'python-lightgbm-cpu-only'
               'python-xgboost-cpu-only'
+              'python-fairlearn'
+              'python-catboost'
               'pandoc-cli')
 optdepends=('python-rich: rich')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
@@ -36,6 +38,8 @@ prepare() {
   cd "$_name-$pkgver"
   # Use the setuptools-scm version shipped by Arch
   sed -i '/^requires = /s/"setuptools-scm[<>=!~][^"]*"/"setuptools-scm"/' pyproject.toml
+  # pytest 9.2 deprecates module-scoped fixtures defined as instance methods
+  sed -i 's/^    @pytest.fixture(scope="module")$/    @pytest.fixture/' skops/io/tests/test_external.py
 }
 
 build() {
