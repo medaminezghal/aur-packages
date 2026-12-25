@@ -15,6 +15,7 @@ depends=('libgcc'
          'blas')
 makedepends=('gcc-fortran'
              'python')
+makedepends_x86_64=('libquadmath')
 checkdepends=('time')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz"
         'fortran.patch'
