@@ -8,7 +8,7 @@ pkgbase=${_name,,}
 pkgname=("$pkgbase"
          'python-ceed')
 pkgver=1.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Code for Efficient Extensible Discretizations"
 arch=('x86_64')
 url="https://github.com/CEED/$_name"
@@ -21,6 +21,7 @@ makedepends=('python-setuptools'
              'gcc-fortran'
              'libxsmm'
              'valgrind')
+checkdepends=('libquadmath')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('d38f14d01344ce4e4a0d61aa18d6ca73492e4c25c19624b40155667a16fee080')
 
