@@ -77,6 +77,8 @@ prepare() {
   git -c protocol.file.allow=always submodule update $_name0/assistant/skills
   # Use the setuptools version shipped by Arch
   sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.release.toml libs/$_name1/pyproject.toml libs/$_name2/pyproject.toml
+  # pytest-timeout 2.5 only accepts a number for the timeout option
+  sed -i 's/^timeout = "\([0-9]*\)"$/timeout = \1.0/' pyproject.toml
 }
 
 build() {
@@ -88,9 +90,10 @@ build() {
   node yarn/releases/yarn-*.cjs install --immutable
   node yarn/releases/yarn-*.cjs build
   cd "$srcdir"/$_name0
+  mv pyproject.toml pyproject.dev.toml
   cp pyproject.release.toml pyproject.toml
   python -m build --wheel --no-isolation
-  git restore pyproject.toml
+  mv pyproject.dev.toml pyproject.toml
   bsdtar -tf libs/$_name1/dist/*.whl | grep "^$_name0/" | zip -qd dist/*.whl -@
   bsdtar -tf libs/$_name2/dist/*.whl | grep "^$_name0/" | zip -qd libs/$_name1/dist/*.whl -@
 }
