@@ -21,6 +21,7 @@ makedepends=('python-setuptools'
 checkdepends=('python-pytest'
               'python-pytest-asyncio'
               'python-pytest-timeout'
+              'python-ipywidgets'
               'python-psutil'
               'python-opentelemetry-exporter-otlp-proto-grpc'
               'python-opentelemetry-exporter-otlp-proto-http'
@@ -62,7 +63,9 @@ checkdepends=('python-pytest'
               'python-scikit-learn'
               'python-scipy'
               'python-skops'
-              'python-sqlalchemy')
+              'python-sqlalchemy'
+              'uv'
+              'miniforge')
 source=("$_name0::git+$_repo.git#tag=v$pkgver"
         "git+https://github.com/mlflow/skills.git#commit=e62d2b88750b9675c092fcc5cde0cfa8e19024d7")
 sha256sums=('41a68322a6e88e55d4454a9863bf234337b4b3cdfb1a0434752ed0b6d27fe763'
@@ -76,9 +79,13 @@ prepare() {
   git config submodule.$_name0/assistant/skills.url "$srcdir"/skills
   git -c protocol.file.allow=always submodule update $_name0/assistant/skills
   # Use the setuptools version shipped by Arch
-  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.release.toml libs/$_name1/pyproject.toml libs/$_name2/pyproject.toml
+  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.release.toml libs/$_name1/pyproject.toml libs/$_name2/pyproject.toml tests/resources/$_name0-test-plugin/pyproject.toml
   # pytest-timeout 2.5 only accepts a number for the timeout option
   sed -i 's/^timeout = "\([0-9]*\)"$/timeout = \1.0/' pyproject.toml
+  # Python 3.14 raises PicklingError instead of AttributeError for local objects
+  sed -i "s/pytest.raises(AttributeError, match=\"<locals>/pytest.raises(pickle.PicklingError, match=\"<locals>/" tests/tracking/test_client.py
+  # miniforge uses conda-forge instead of Anaconda's defaults channel
+  sed -i 's/^  - defaults$/  - conda-forge/' tests/resources/example_project/conda.yaml
 }
 
 build() {
@@ -94,6 +101,7 @@ build() {
   cp pyproject.release.toml pyproject.toml
   python -m build --wheel --no-isolation
   mv pyproject.dev.toml pyproject.toml
+  python -m build --wheel --no-isolation tests/resources/$_name0-test-plugin
   bsdtar -tf libs/$_name1/dist/*.whl | grep "^$_name0/" | zip -qd dist/*.whl -@
   bsdtar -tf libs/$_name2/dist/*.whl | grep "^$_name0/" | zip -qd libs/$_name1/dist/*.whl -@
 }
@@ -105,6 +113,9 @@ check() {
     --import-mode=importlib
     --deselect tests/tracing/utils/test_otlp.py::test_export_to_otel_collector
     --deselect tests/tracing/utils/test_otlp.py::test_dual_export_to_mlflow_and_otel
+    --deselect tests/projects/test_projects_cli.py::test_run_local_with_docker_args
+    --deselect tests/projects/test_projects_cli.py::test_run_git_ssh
+    --deselect tests/projects/test_projects_cli.py::test_run_git_ssh_from_release_version
   )
   local tests=(
     tests/test_runs.py
@@ -121,8 +132,14 @@ check() {
     tests/tracing
   )
   cd "$_name0"
+  python -m venv --system-site-packages test-env
+  local wheel
+  for wheel in libs/$_name2/dist/*.whl libs/$_name1/dist/*.whl dist/*.whl tests/resources/$_name0-test-plugin/dist/*.whl; do
+    test-env/bin/python -m installer --overwrite-existing "$wheel"
+  done
+  export PATH="$PWD/test-env/bin:$PATH:/opt/miniforge/bin" MLFLOW_CONDA_HOME=/opt/miniforge
   export MLFLOW_HOME=$PWD MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false _MLFLOW_TESTING_TELEMETRY=true
-  PYTHONPATH=$PWD pytest "${pytest_options[@]}" "${tests[@]}"
+  PYTHONPATH=$PWD test-env/bin/python -P -m pytest "${pytest_options[@]}" "${tests[@]}"
 }
 
 package_python-mlflow-tracing() {
