@@ -133,10 +133,10 @@ check() {
   )
   cd "$_name0"
   python -m venv --system-site-packages test-env
-  local wheel
-  for wheel in libs/$_name2/dist/*.whl libs/$_name1/dist/*.whl dist/*.whl tests/resources/$_name0-test-plugin/dist/*.whl; do
-    test-env/bin/python -m installer --overwrite-existing "$wheel"
-  done
+  test-env/bin/python -m installer libs/$_name2/dist/*.whl
+  test-env/bin/python -m installer libs/$_name1/dist/*.whl
+  test-env/bin/python -m installer --overwrite-existing dist/*.whl
+  test-env/bin/python -m installer tests/resources/$_name0-test-plugin/dist/*.whl
   export MLFLOW_HOME=$PWD MLFLOW_CONDA_HOME=/opt/miniforge MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false _MLFLOW_TESTING_TELEMETRY=true
   PATH="$PWD/test-env/bin:$PATH:/opt/miniforge/bin" PYTHONPATH=$PWD test-env/bin/python -P -m pytest "${pytest_options[@]}" "${tests[@]}"
 }
