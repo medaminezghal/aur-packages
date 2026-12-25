@@ -1,0 +1,83 @@
+# Maintainer:  Andrew O'Neill <andrew at haunted dot sh>
+# Contributor: Kristof Szalay <krszalay at gmail dot com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+pkgname=adol-c
+_name=ADOL-C
+pkgver=2.7.2
+pkgrel=4
+pkgdesc='Automatic Differentiation of Algorithms written in C/C++'
+arch=('x86_64')
+url="https://github.com/coin-or/$_name"
+license=('EPL-1.0 OR GPL-2.0-or-later')
+depends=('glibc'
+         'libgcc'
+         'libstdc++'
+         'libgomp'
+         'colpack'
+         'boost'
+         'python'
+         'python-numpy')
+makedepends=('swig'
+             'python-setuptools')
+checkdepends=('cmake'
+              'boost-libs')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/releases/$pkgver.tar.gz"
+        "ulong-ext-fct-v2.patch"
+        "fov-min-tie.patch")
+sha256sums=('701e0856baae91b98397960d5e0a87a549988de9d4002d0e9a56fa08f5455f6e'
+            '141ec5cce0145cda8b5b6c6f1b185a1c32ecade9d8ee9157a9d40c625a70fc91'
+            '42ad37240423cea4a5363b0056fd997977c4409e384da79ecbd057aab9ae9a1b')
+
+prepare() {
+  cd "$_name-releases-$pkgver"
+  # Pass int copies of the input and output sizes to external functions, since --enable-ulong makes the stored sizes 64-bit while the external function interface reads int arrays
+  patch -Np1 -i "$srcdir/ulong-ext-fct-v2.patch"
+  # Step to the next direction only once when fmin/fmax breaks a tie in vector forward mode, since stepping twice compares Taylor coefficients of the neighboring location, and correct the tie expectations in the vector forward tests (both backported from upstream master)
+  patch -Np1 -i "$srcdir/fov-min-tie.patch"
+  # Use the Boost pool allocator without linking Boost.System, since Boost.System is header-only and boost no longer ships libboost_system
+  sed -i -e '/^AX_BOOST_SYSTEM$/d' -e 's/ -a "x\$link_system" = xyes//' configure.ac
+  # Install the Python module into the package instead of the live system
+  sed -i 's/setup.py install --prefix=\${prefix} --only-swig/setup.py install --root=$(DESTDIR) --prefix=${prefix} --only-swig --skip-build/' ADOL-C/swig/Makefile.am
+  # Find the numpy headers through numpy itself, since numpy.distutils was removed in numpy 2
+  sed -i -e 's/^from numpy.distutils import misc_util as np_dist$/import numpy/' -e 's/np_dist.get_numpy_include_dirs()/[numpy.get_include()]/' ADOL-C/swig/setup.py
+  # Link the Python module against the library in /usr/lib instead of /usr/lib64
+  sed -i "s/'lib64'/'lib'/g" ADOL-C/swig/setup.py
+  # Give the Python module the release version, since setuptools rejects the non-PEP 440 version 2.7-trunk
+  sed -i "s/version='2.7-trunk'/version='$pkgver'/" ADOL-C/swig/setup.py
+  # Use the Python 3 names that SWIG mapped the Python 2 integer and string calls to before SWIG 4.3 dropped those mappings
+  sed -i -e 's/PyInt_Check/PyLong_Check/g' -e 's/PyInt_AsLong/PyLong_AsLong/g' -e 's/PyInt_FromLong/PyLong_FromLong/g' -e 's/PyString_Check/PyBytes_Check/g' ADOL-C/swig/numpy.i ADOL-C/swig/pyfragments.swg ADOL-C/swig/pyedfclasses.hpp
+  # Append typemap outputs through SWIG_AppendOutput, since SWIG 4.3 added a third argument to SWIG_Python_AppendOutput
+  sed -i 's/SWIG_Python_AppendOutput(/SWIG_AppendOutput(/g' ADOL-C/swig/numpy.i
+  # Turn the comparison results into Python booleans, since advanced branching makes adouble comparisons return an active adub instead of a bool
+  sed -i '/int __\(ne\|eq\|le\|ge\|lt\|gt\)__ (const badouble& a) const {/{n;s/return \(.*\);/return (\1).getValue() != 0;/}' ADOL-C/swig/adolc-python.i
+  # Read the value of the traced comparison results in the Boost unit tests, since advanced branching makes adouble comparisons return an active adub instead of a bool
+  sed -i 's/int n = (ad \(.*\) bd);/int n = (ad \1 bd).getValue();/' ADOL-C/boost-test/traceOperatorScalar.cpp
+  # Link the Boost unit tests without libboost_system, which boost no longer ships
+  sed -i 's/ -lboost_system//' ADOL-C/boost-test/CMakeLists.txt
+  autoreconf -fi
+}
+
+build() {
+  cd "$_name-releases-$pkgver"
+  ./configure --prefix=/usr --libdir=/usr/lib --enable-sparse --enable-atrig-erf --enable-advanced-branching --enable-ulong --with-openmp-flag=-fopenmp
+  make
+  cd ADOL-C/swig
+  CXX=g++ CPPFLAGS="-I$PWD/../include" LDFLAGS="-L$PWD/../.libs" python setup.py build --only-swig --lib-prefix=/usr build_py
+}
+
+check() {
+  cd "$_name-releases-$pkgver"
+  make test
+  make DESTDIR="$srcdir/test-install" install
+  cmake -S ADOL-C/boost-test -B build-test -DADOLC_BASE="$srcdir/test-install/usr" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -Wno-dev
+  cmake --build build-test
+  LD_LIBRARY_PATH="$srcdir/test-install/usr/lib" build-test/boost-test-adolc
+  cd ADOL-C/swig/examples
+  LD_LIBRARY_PATH="$srcdir/test-install/usr/lib" PYTHONPATH="$(echo "$srcdir"/test-install/usr/lib/python3*/site-packages)" python test.py
+}
+
+package() {
+  cd "$_name-releases-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

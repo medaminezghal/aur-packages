@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "*/PKGBUILD"
-      - ".*/PKGBUILD"
+      - "**/PKGBUILD"
   workflow_dispatch:
     inputs:
       package:
@@ -44,53 +43,75 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2
+          # The whole history, to compare with main before the push however many commits it has
+          fetch-depth: 0
 
       - name: Setup chroot via paru
         run: |
           sed -i -E 's/^#(Chroot)/\1/' /etc/paru.conf
           # for systemd-nspawn
           echo 'ab ALL=(ALL:ALL) NOPASSWD: ALL' >> /etc/sudoers
+          # ab is a system user (UID 969); makechrootpkg gives builduser ab's UID, and a system user
+          # created while installing -I packages can take the same UID, breaking sudo in the chroot
+          groupmod -g 1001 ab
+          usermod -u 1001 -g 1001 ab
+          chown -R ab /var/cache/makepkg/pkg /var/cache/foreign-pkg
 
       - name: Find changed packages
         id: pkg
         env:
           INPUT_PACKAGE: ${{ inputs.package }}
+          BEFORE: ${{ github.event.before }}
         run: |
           git config --global safe.directory "$GITHUB_WORKSPACE"
 
+          list=()
+          removed=()
           if [[ -n "$INPUT_PACKAGE" ]]; then
-            dirs=$(tr ' ' '\n' <<< "$INPUT_PACKAGE")
+            for dir in $INPUT_PACKAGE; do
+              if [[ -f "$dir/PKGBUILD" ]]; then
+                list+=("$dir")
+              else
+                removed+=("$dir")
+              fi
+            done
           else
-            dirs=$(git diff-tree --no-commit-id -r --name-only HEAD^1 HEAD \
-                     -- '*/PKGBUILD' \
-                   | sed 's|/PKGBUILD||')
+            # Every commit of the push, see the script for what it lists.
+            base=$(.github/scripts/pushed-packages.sh base "$BEFORE")
+            while read -r action dir; do
+              if [[ "$action" == publish ]]; then
+                list+=("$dir")
+                continue
+              fi
+              # Deleted from the repository: remove it from the pacman repository too.
+              removed+=("$dir")
+              # The directory is not always named after the pkgbase, so also read the names
+              # from the deleted PKGBUILD (it is no longer in the checkout, but is before the push).
+              old=$(mktemp -d)
+              if git show "$base:$dir/PKGBUILD" > "$old/PKGBUILD" 2> /dev/null; then
+                chown -R ab:ab "$old"
+                removed+=($(sudo -u ab -D "$old" bash -c 'source PKGBUILD; echo "${pkgbase:-${pkgname[0]}}" "${pkgname[@]}"' 2> /dev/null || true))
+              fi
+            done < <(.github/scripts/pushed-packages.sh repo "$BEFORE")
           fi
 
-          list=()
-          for dir in $dirs; do
-            if [[ -f "$dir/PKGBUILD" ]]; then
-              list+=("$dir")
-            else
-              echo "No PKGBUILD in $dir, skipping. Remove it from the repository manually."
-            fi
-          done
-
-          if (( ${#list[@]} == 0 )); then
+          if (( ${#list[@]} == 0 && ${#removed[@]} == 0 )); then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           echo "dirs=${list[*]}" >> "$GITHUB_OUTPUT"
+          echo "removed=${removed[*]}" >> "$GITHUB_OUTPUT"
           echo "Packages to publish: ${list[*]}"
+          echo "Packages to remove: ${removed[*]}"
 
       - name: Add pacman repository
-        if: steps.pkg.outputs.skip != 'true'
+        if: steps.pkg.outputs.dirs != ''
         run: .github/scripts/add-pacman-repo.sh
 
       - name: Download tested packages
         id: tested
-        if: steps.pkg.outputs.skip != 'true'
+        if: steps.pkg.outputs.dirs != ''
         env:
           DIRS: ${{ steps.pkg.outputs.dirs }}
           GH_TOKEN: ${{ github.token }}
@@ -193,7 +214,10 @@ jobs:
         if: steps.pkg.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          REMOVE: ${{ steps.pkg.outputs.removed }}
         run: |
+          # Empty when only removing packages.
+          touch "$RUNNER_TEMP/packages"
           cat "$RUNNER_TEMP/packages"
           mapfile -t packages < "$RUNNER_TEMP/packages"
           .github/scripts/update-pacman-repo.sh "${packages[@]}"

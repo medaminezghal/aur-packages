@@ -1,0 +1,58 @@
+# Maintainer: Caleb Maclennan <caleb@alerque.com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=huey
+pkgname=python-$_name
+pkgver=3.5.5
+pkgrel=2
+pkgdesc='A little task queue.'
+arch=('any')
+url="https://github.com/coleifer/$_name"
+license=('MIT')
+depends=('python')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer'
+             'python-wheel')
+checkdepends=('python-gevent'
+              'python-redis'
+              'python-peewee'
+              'python-psycopg'
+              'python-django'
+              'python-cysqlite'
+              'postgresql'
+              'valkey')
+optdepends=('python-redis: backends'
+
+            'python-redis: redis'
+
+            'python-psycopg: postgres'
+
+            'python-cysqlite: cysqlite'
+
+            'python-peewee: stats')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
+sha256sums=('b2275239686644ea5bd2a4a4a9966f7edf589f4215472f338e71a942eb4268f1')
+
+build() {
+  cd "$_name-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$_name-$pkgver"
+  export HUEY_CI=1 HUEY_PG_DSN=postgresql://postgres@localhost:5432/huey_test
+  initdb -D "$srcdir"/pgdata -U postgres --auth=trust
+  pg_ctl -D "$srcdir"/pgdata -o "-k $srcdir -c listen_addresses=localhost" -w start
+  createdb -h localhost -U postgres huey_test
+  valkey-server --bind 127.0.0.1 --port 6379 --dir "$srcdir" --daemonize yes --pidfile "$srcdir"/valkey.pid
+  python runtests.py -v 2 -s || { pg_ctl -D "$srcdir"/pgdata -m fast stop; kill "$(cat "$srcdir"/valkey.pid)"; return 1; }
+  pg_ctl -D "$srcdir"/pgdata -m fast stop
+  kill "$(cat "$srcdir"/valkey.pid)"
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}

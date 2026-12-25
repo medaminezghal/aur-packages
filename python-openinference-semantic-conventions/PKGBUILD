@@ -2,24 +2,23 @@
 
 _name=openinference-semantic-conventions
 pkgname=python-$_name
-pkgver=0.1.41
+pkgver=0.1.48
 pkgrel=1
 pkgdesc="OpenInference Semantic Conventions."
 arch=('any')
 _repo="https://github.com/Arize-ai/openinference"
-url="$_repo/tree/main/${pkgname/-//}"
+url="$_repo/tree/main/python/$_name"
 license=('Apache-2.0')
 depends=('python')
 makedepends=('python-hatchling'
              'python-build'
-             'python-installer'
-             'python-wheel')
+             'python-installer')
 checkdepends=('python-pytest')
-source=("$_repo/archive/refs/tags/$pkgname-v$pkgver.tar.gz")
-sha256sums=('0ea8c1be262c9c75812367802d2cf33ee21b7d9b30b1f63b6ed169e8abbbd584')
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$pkgname-v$pkgver.tar.gz")
+sha256sums=('393496ef32a7f576099cbef0443907a08372535a611612ad760d825eb9f7d60c')
 
 build() {
-  cd "$srcdir"/${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//}
+  cd "${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//}"
   python -m build --wheel --no-isolation
 }
 
@@ -28,11 +27,11 @@ check() {
     -vv
     --disable-warnings
   )
-  cd "$srcdir"/${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//}
+  cd "${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//}"
   PYTHONPATH=$PWD/src pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "$srcdir"/${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//}
+  cd "${_name%%-*}-$pkgname-v$pkgver/${pkgname/-//}"
   python -m installer --destdir="$pkgdir" dist/*.whl
 }
