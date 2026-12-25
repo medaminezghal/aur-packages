@@ -1,0 +1,43 @@
+# Maintainer: Xavier Francisco <echo moc.liamg@ocsicnarf.n.reivax | rev>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=rfc8785
+pkgname=python-$_name
+pkgver=0.1.4
+pkgrel=2
+pkgdesc='Pure-Python implementation of RFC 8785 (JSON Canonicalization Scheme).'
+arch=('any')
+url="https://github.com/trailofbits/$_name.py"
+license=('Apache-2.0')
+depends=('python')
+makedepends=('python-flit-core'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('f92c0e6d911a57ee39b019d55ecbe6a26bb762930f25dc5a91dcac9455b8dc99')
+
+prepare() {
+  cd "$_name.py-$pkgver"
+  # Use the flit_core version shipped by Arch
+  sed -i '/^requires = /s/"flit_core *[<>=!~][^"]*"/"flit_core"/' pyproject.toml
+}
+
+build() {
+  cd "$_name.py-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name.py-$pkgver"
+  PYTHONPATH=src pytest "${pytest_options[@]}" test
+}
+
+package() {
+  cd "$_name.py-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}
