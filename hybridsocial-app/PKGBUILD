@@ -49,7 +49,7 @@ build() {
   export FVM_CACHE_PATH="$srcdir/fvm-cache" PUB_CACHE="$srcdir/pub-cache"
   fvm install "$_flutterver" --fvm-skip-input
   fvm spawn "$_flutterver" --disable-analytics
-  fvm spawn "$_flutterver" build linux --release
+  fvm spawn "$_flutterver" build linux --release --dart-define=NO_UPDATES=true
 }
 
 check() {
