@@ -2147,7 +2147,7 @@ index 9ae1812..b471944 100644
 +    assert TaskState.TASK_STATE_SUBMITTED not in _STATE_TO_STOP_REASON
 +    assert TaskState.TASK_STATE_UNSPECIFIED not in _STATE_TO_STOP_REASON
 diff --git a/tests/strands/multiagent/a2a/test_executor.py b/tests/strands/multiagent/a2a/test_executor.py
-index ecd5e6c..2e2f7f0 100644
+index ecd5e6c..54b339d 100644
 --- a/tests/strands/multiagent/a2a/test_executor.py
 +++ b/tests/strands/multiagent/a2a/test_executor.py
 @@ -1,22 +1,15 @@
@@ -2431,12 +2431,13 @@ index ecd5e6c..2e2f7f0 100644
  
      result = executor._convert_a2a_parts_to_content_blocks([part])
  
-@@ -450,25 +316,19 @@ def test_convert_a2a_parts_to_content_blocks_data_part():
+@@ -450,25 +316,20 @@ def test_convert_a2a_parts_to_content_blocks_data_part():
      assert "[Structured Data]" in content_block["text"]
      assert "key" in content_block["text"]
      assert "value" in content_block["text"]
 +    # Whole numbers stay integers although protobuf stores them as doubles
-+    assert '"number": 42\n' in content_block["text"]
++    assert '"number": 42' in content_block["text"]
++    assert "42.0" not in content_block["text"]
  
  
  def test_convert_a2a_parts_to_content_blocks_mixed_parts():
@@ -2463,7 +2464,7 @@ index ecd5e6c..2e2f7f0 100644
  
      parts = [text_part_mock, data_part_mock]
      result = executor._convert_a2a_parts_to_content_blocks(parts)
-@@ -501,13 +361,8 @@ async def test_execute_streaming_mode_with_data_events(mock_strands_agent, mock_
+@@ -501,13 +362,8 @@ async def test_execute_streaming_mode_with_data_events(mock_strands_agent, mock_
      mock_request_context.current_task = mock_task
  
      # Mock message with parts
@@ -2478,7 +2479,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message.parts = [part]
      mock_request_context.message = mock_message
  
-@@ -545,13 +400,8 @@ async def test_execute_streaming_mode_with_result_event(mock_strands_agent, mock
+@@ -545,13 +401,8 @@ async def test_execute_streaming_mode_with_result_event(mock_strands_agent, mock
      mock_request_context.current_task = mock_task
  
      # Mock message with parts
@@ -2493,7 +2494,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message.parts = [part]
      mock_request_context.message = mock_message
  
-@@ -590,13 +440,8 @@ async def test_execute_streaming_mode_with_empty_data(mock_strands_agent, mock_r
+@@ -590,13 +441,8 @@ async def test_execute_streaming_mode_with_empty_data(mock_strands_agent, mock_r
      mock_request_context.current_task = mock_task
  
      # Mock message with parts
@@ -2508,7 +2509,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message.parts = [part]
      mock_request_context.message = mock_message
  
-@@ -635,13 +480,8 @@ async def test_execute_streaming_mode_with_unexpected_event(mock_strands_agent,
+@@ -635,13 +481,8 @@ async def test_execute_streaming_mode_with_unexpected_event(mock_strands_agent,
      mock_request_context.current_task = mock_task
  
      # Mock message with parts
@@ -2523,7 +2524,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message.parts = [part]
      mock_request_context.message = mock_message
  
-@@ -662,7 +502,7 @@ async def test_execute_streaming_mode_with_unexpected_event(mock_strands_agent,
+@@ -662,7 +503,7 @@ async def test_execute_streaming_mode_with_unexpected_event(mock_strands_agent,
  async def test_execute_streaming_mode_fallback_to_text_extraction(
      mock_strands_agent, mock_request_context, mock_event_queue
  ):
@@ -2532,7 +2533,7 @@ index ecd5e6c..2e2f7f0 100644
  
      # Create executor
      executor = StrandsA2AExecutor(mock_strands_agent)
-@@ -673,18 +513,13 @@ async def test_execute_streaming_mode_fallback_to_text_extraction(
+@@ -673,18 +514,13 @@ async def test_execute_streaming_mode_fallback_to_text_extraction(
      mock_task.context_id = "test-context-id"
      mock_request_context.current_task = mock_task
  
@@ -2554,7 +2555,7 @@ index ecd5e6c..2e2f7f0 100644
  
  @pytest.mark.asyncio
  async def test_execute_creates_task_when_none_exists(mock_strands_agent, mock_request_context, mock_event_queue):
-@@ -705,17 +540,12 @@ async def test_execute_creates_task_when_none_exists(mock_strands_agent, mock_re
+@@ -705,17 +541,12 @@ async def test_execute_creates_task_when_none_exists(mock_strands_agent, mock_re
      mock_request_context.current_task = None
  
      # Mock message with parts
@@ -2574,7 +2575,7 @@ index ecd5e6c..2e2f7f0 100644
          mock_new_task.return_value = MagicMock(id="new-task-id", context_id="new-context-id")
  
          await executor.execute(mock_request_context, mock_event_queue)
-@@ -744,13 +574,8 @@ async def test_execute_streaming_mode_handles_agent_exception(
+@@ -744,13 +575,8 @@ async def test_execute_streaming_mode_handles_agent_exception(
      mock_request_context.current_task = mock_task
  
      # Mock message with parts
@@ -2589,7 +2590,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message.parts = [part]
      mock_request_context.message = mock_message
  
-@@ -765,20 +590,19 @@ async def test_execute_streaming_mode_handles_agent_exception(
+@@ -765,20 +591,19 @@ async def test_execute_streaming_mode_handles_agent_exception(
      from a2a.types import TaskState, TaskStatusUpdateEvent
  
      failed_events = [
@@ -2615,7 +2616,7 @@ index ecd5e6c..2e2f7f0 100644
  
  @pytest.mark.asyncio
  async def test_handle_agent_result_with_none_result(mock_strands_agent, mock_request_context, mock_event_queue):
-@@ -856,7 +680,7 @@ async def test_handle_agent_result_with_content(mock_strands_agent):
+@@ -856,7 +681,7 @@ async def test_handle_agent_result_with_content(mock_strands_agent):
      # Check that the artifact contains the expected content
      call_args = mock_updater.add_artifact.call_args[0][0]
      assert len(call_args) == 1
@@ -2624,7 +2625,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  def test_handle_conversion_error():
-@@ -865,13 +689,13 @@ def test_handle_conversion_error():
+@@ -865,13 +690,13 @@ def test_handle_conversion_error():
  
      # Mock Part that will raise an exception during processing
      problematic_part = MagicMock()
@@ -2640,7 +2641,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  def test_convert_a2a_parts_to_content_blocks_empty_list():
-@@ -884,25 +708,11 @@ def test_convert_a2a_parts_to_content_blocks_empty_list():
+@@ -884,25 +709,11 @@ def test_convert_a2a_parts_to_content_blocks_empty_list():
  
  
  def test_convert_a2a_parts_to_content_blocks_file_part_no_name():
@@ -2668,7 +2669,7 @@ index ecd5e6c..2e2f7f0 100644
  
      result = executor._convert_a2a_parts_to_content_blocks([part])
  
-@@ -913,25 +723,11 @@ def test_convert_a2a_parts_to_content_blocks_file_part_no_name():
+@@ -913,25 +724,11 @@ def test_convert_a2a_parts_to_content_blocks_file_part_no_name():
  
  
  def test_convert_a2a_parts_to_content_blocks_file_part_no_mime_type():
@@ -2696,7 +2697,7 @@ index ecd5e6c..2e2f7f0 100644
  
      result = executor._convert_a2a_parts_to_content_blocks([part])
  
-@@ -942,25 +738,11 @@ def test_convert_a2a_parts_to_content_blocks_file_part_no_mime_type():
+@@ -942,25 +739,11 @@ def test_convert_a2a_parts_to_content_blocks_file_part_no_mime_type():
  
  
  def test_convert_a2a_parts_to_content_blocks_file_part_no_bytes_no_uri():
@@ -2724,7 +2725,7 @@ index ecd5e6c..2e2f7f0 100644
  
      result = executor._convert_a2a_parts_to_content_blocks([part])
  
-@@ -969,51 +751,37 @@ def test_convert_a2a_parts_to_content_blocks_file_part_no_bytes_no_uri():
+@@ -969,51 +752,37 @@ def test_convert_a2a_parts_to_content_blocks_file_part_no_bytes_no_uri():
  
  
  def test_convert_a2a_parts_to_content_blocks_data_part_serialization_error():
@@ -2784,7 +2785,7 @@ index ecd5e6c..2e2f7f0 100644
  
  @pytest.mark.asyncio
  async def test_execute_with_mixed_part_types(mock_strands_agent, mock_request_context, mock_event_queue):
-@@ -1037,27 +805,13 @@ async def test_execute_with_mixed_part_types(mock_strands_agent, mock_request_co
+@@ -1037,27 +806,13 @@ async def test_execute_with_mixed_part_types(mock_strands_agent, mock_request_co
      mock_request_context.current_task = mock_task
  
      # Create mixed parts
@@ -2815,7 +2816,7 @@ index ecd5e6c..2e2f7f0 100644
  
      # Mock message with mixed parts
      mock_message = MagicMock()
-@@ -1090,42 +844,16 @@ def test_integration_example():
+@@ -1090,42 +845,16 @@ def test_integration_example():
      executor = StrandsA2AExecutor(MagicMock())
  
      # Example 1: Text content
@@ -2862,7 +2863,7 @@ index ecd5e6c..2e2f7f0 100644
  
      # Convert all parts to ContentBlocks
      parts = [text_part_mock, image_part_mock, doc_part_mock, data_part_mock]
-@@ -1185,8 +913,6 @@ def test_default_formats_modularization():
+@@ -1185,8 +914,6 @@ def test_default_formats_modularization():
  @pytest.mark.asyncio
  async def test_legacy_mode_emits_deprecation_warning(mock_strands_agent, mock_request_context, mock_event_queue):
      """Test that legacy streaming (default) emits deprecation warning."""
@@ -2871,7 +2872,7 @@ index ecd5e6c..2e2f7f0 100644
      executor = StrandsA2AExecutor(mock_strands_agent)  # Default is False
  
      # Mock stream_async
-@@ -1202,10 +928,7 @@ async def test_legacy_mode_emits_deprecation_warning(mock_strands_agent, mock_re
+@@ -1202,10 +929,7 @@ async def test_legacy_mode_emits_deprecation_warning(mock_strands_agent, mock_re
      mock_request_context.current_task = mock_task
  
      # Mock message
@@ -2883,7 +2884,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1219,8 +942,6 @@ async def test_a2a_compliant_mode_no_warning(mock_strands_agent, mock_request_co
+@@ -1219,8 +943,6 @@ async def test_a2a_compliant_mode_no_warning(mock_strands_agent, mock_request_co
      """Test that A2A-compliant mode does not emit warning."""
      import warnings
  
@@ -2892,7 +2893,7 @@ index ecd5e6c..2e2f7f0 100644
      executor = StrandsA2AExecutor(mock_strands_agent, enable_a2a_compliant_streaming=True)
  
      # Mock stream_async
-@@ -1236,10 +957,7 @@ async def test_a2a_compliant_mode_no_warning(mock_strands_agent, mock_request_co
+@@ -1236,10 +958,7 @@ async def test_a2a_compliant_mode_no_warning(mock_strands_agent, mock_request_co
      mock_request_context.current_task = mock_task
  
      # Mock message
@@ -2904,7 +2905,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1273,7 +991,7 @@ async def test_a2a_compliant_mode_uses_add_artifact(mock_strands_agent):
+@@ -1273,7 +992,7 @@ async def test_a2a_compliant_mode_uses_add_artifact(mock_strands_agent):
  
  @pytest.mark.asyncio
  async def test_a2a_compliant_handle_result_first_chunk_with_content(mock_strands_agent):
@@ -2913,7 +2914,7 @@ index ecd5e6c..2e2f7f0 100644
      executor = StrandsA2AExecutor(mock_strands_agent, enable_a2a_compliant_streaming=True)
      stream_state = _StreamState(artifact_id="artifact-456", is_first_chunk=True)
  
-@@ -1289,7 +1007,7 @@ async def test_a2a_compliant_handle_result_first_chunk_with_content(mock_strands
+@@ -1289,7 +1008,7 @@ async def test_a2a_compliant_handle_result_first_chunk_with_content(mock_strands
      mock_updater.add_artifact.assert_called_once()
      parts = mock_updater.add_artifact.call_args[0][0]
      assert len(parts) == 1
@@ -2922,7 +2923,7 @@ index ecd5e6c..2e2f7f0 100644
      assert mock_updater.add_artifact.call_args[1]["artifact_id"] == "artifact-456"
      assert mock_updater.add_artifact.call_args[1]["last_chunk"] is True
      mock_updater.complete.assert_called_once()
-@@ -1297,10 +1015,10 @@ async def test_a2a_compliant_handle_result_first_chunk_with_content(mock_strands
+@@ -1297,10 +1016,10 @@ async def test_a2a_compliant_handle_result_first_chunk_with_content(mock_strands
  
  @pytest.mark.asyncio
  async def test_a2a_compliant_handle_result_first_chunk_with_none_result(mock_strands_agent):
@@ -2935,7 +2936,7 @@ index ecd5e6c..2e2f7f0 100644
      """
      executor = StrandsA2AExecutor(mock_strands_agent, enable_a2a_compliant_streaming=True)
      stream_state = _StreamState(artifact_id="artifact-789", is_first_chunk=True)
-@@ -1314,7 +1032,7 @@ async def test_a2a_compliant_handle_result_first_chunk_with_none_result(mock_str
+@@ -1314,7 +1033,7 @@ async def test_a2a_compliant_handle_result_first_chunk_with_none_result(mock_str
      mock_updater.add_artifact.assert_called_once()
      parts = mock_updater.add_artifact.call_args[0][0]
      assert len(parts) == 1
@@ -2944,7 +2945,7 @@ index ecd5e6c..2e2f7f0 100644
      assert mock_updater.add_artifact.call_args[1]["artifact_id"] == "artifact-789"
      assert mock_updater.add_artifact.call_args[1]["last_chunk"] is True
      mock_updater.complete.assert_called_once()
-@@ -1322,10 +1040,10 @@ async def test_a2a_compliant_handle_result_first_chunk_with_none_result(mock_str
+@@ -1322,10 +1041,10 @@ async def test_a2a_compliant_handle_result_first_chunk_with_none_result(mock_str
  
  @pytest.mark.asyncio
  async def test_a2a_compliant_handle_result_not_first_chunk(mock_strands_agent):
@@ -2957,7 +2958,7 @@ index ecd5e6c..2e2f7f0 100644
      """
      executor = StrandsA2AExecutor(mock_strands_agent, enable_a2a_compliant_streaming=True)
      stream_state = _StreamState(artifact_id="artifact-abc", is_first_chunk=False)
-@@ -1342,7 +1060,7 @@ async def test_a2a_compliant_handle_result_not_first_chunk(mock_strands_agent):
+@@ -1342,7 +1061,7 @@ async def test_a2a_compliant_handle_result_not_first_chunk(mock_strands_agent):
      mock_updater.add_artifact.assert_called_once()
      parts = mock_updater.add_artifact.call_args[0][0]
      assert len(parts) == 1
@@ -2966,7 +2967,7 @@ index ecd5e6c..2e2f7f0 100644
      assert mock_updater.add_artifact.call_args[1]["artifact_id"] == "artifact-abc"
      assert mock_updater.add_artifact.call_args[1]["append"] is True
      assert mock_updater.add_artifact.call_args[1]["last_chunk"] is True
-@@ -1368,10 +1086,7 @@ def _setup_streaming_context(
+@@ -1368,10 +1087,7 @@ def _setup_streaming_context(
      mock_strands_agent.stream_async = MagicMock(side_effect=mock_stream)
  
      # Set up message with a text part
@@ -2978,7 +2979,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1450,7 +1165,7 @@ async def test_invocation_state_context_when_no_task(mock_strands_agent, mock_re
+@@ -1450,7 +1166,7 @@ async def test_invocation_state_context_when_no_task(mock_strands_agent, mock_re
  
      executor = StrandsA2AExecutor(mock_strands_agent)
  
@@ -2987,7 +2988,7 @@ index ecd5e6c..2e2f7f0 100644
          mock_new_task.return_value = MagicMock(id="generated-id", context_id="generated-ctx")
          await executor.execute(mock_request_context, mock_event_queue)
  
-@@ -1492,7 +1207,7 @@ async def test_execute_transitions_to_failed_on_streaming_error(
+@@ -1492,7 +1208,7 @@ async def test_execute_transitions_to_failed_on_streaming_error(
      mock_strands_agent, mock_request_context, mock_event_queue
  ):
      """Test that errors during streaming transition task to failed state."""
@@ -2996,7 +2997,7 @@ index ecd5e6c..2e2f7f0 100644
  
      async def mock_stream(content_blocks, **kwargs):
          """Mock streaming that raises mid-stream."""
-@@ -1508,10 +1223,7 @@ async def test_execute_transitions_to_failed_on_streaming_error(
+@@ -1508,10 +1224,7 @@ async def test_execute_transitions_to_failed_on_streaming_error(
      mock_task.context_id = "ctx-fail"
      mock_request_context.current_task = mock_task
  
@@ -3008,7 +3009,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1522,10 +1234,30 @@ async def test_execute_transitions_to_failed_on_streaming_error(
+@@ -1522,10 +1235,30 @@ async def test_execute_transitions_to_failed_on_streaming_error(
      # Verify failed state was enqueued
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      failed_events = [
@@ -3041,7 +3042,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  @pytest.mark.asyncio
-@@ -1545,10 +1277,12 @@ async def test_cancel_with_valid_task(mock_strands_agent, mock_request_context,
+@@ -1545,10 +1278,12 @@ async def test_cancel_with_valid_task(mock_strands_agent, mock_request_context,
      # Verify canceled state was enqueued
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      canceled_events = [
@@ -3056,7 +3057,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  @pytest.mark.asyncio
-@@ -1557,18 +1291,16 @@ async def test_cancel_without_task_raises_unsupported(mock_strands_agent, mock_r
+@@ -1557,18 +1292,16 @@ async def test_cancel_without_task_raises_unsupported(mock_strands_agent, mock_r
      executor = StrandsA2AExecutor(mock_strands_agent)
      mock_request_context.current_task = None
  
@@ -3077,7 +3078,7 @@ index ecd5e6c..2e2f7f0 100644
  
      from strands.interrupt import Interrupt
  
-@@ -1591,10 +1323,7 @@ async def test_execute_with_interrupt_transitions_to_input_required(
+@@ -1591,10 +1324,7 @@ async def test_execute_with_interrupt_transitions_to_input_required(
      mock_task.context_id = "ctx-interrupt"
      mock_request_context.current_task = mock_task
  
@@ -3089,7 +3090,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1606,10 +1335,10 @@ async def test_execute_with_interrupt_transitions_to_input_required(
+@@ -1606,10 +1336,10 @@ async def test_execute_with_interrupt_transitions_to_input_required(
      input_required_events = [
          e
          for e in enqueued_events
@@ -3102,7 +3103,7 @@ index ecd5e6c..2e2f7f0 100644
      assert "approval" in msg_text
      assert "Need user approval" in msg_text
  
-@@ -1617,7 +1346,7 @@ async def test_execute_with_interrupt_transitions_to_input_required(
+@@ -1617,7 +1347,7 @@ async def test_execute_with_interrupt_transitions_to_input_required(
  @pytest.mark.asyncio
  async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request_context, mock_event_queue):
      """Test handling of multiple interrupts in a single result."""
@@ -3111,7 +3112,7 @@ index ecd5e6c..2e2f7f0 100644
  
      from strands.interrupt import Interrupt
  
-@@ -1640,10 +1369,7 @@ async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request
+@@ -1640,10 +1370,7 @@ async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request
      mock_task.context_id = "ctx-multi-int"
      mock_request_context.current_task = mock_task
  
@@ -3123,7 +3124,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1654,10 +1380,10 @@ async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request
+@@ -1654,10 +1381,10 @@ async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request
      input_required_events = [
          e
          for e in enqueued_events
@@ -3136,7 +3137,7 @@ index ecd5e6c..2e2f7f0 100644
      assert "confirm_delete" in msg_text
      assert "select_backup" in msg_text
      assert "Confirm deletion of file X" in msg_text
-@@ -1667,7 +1393,7 @@ async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request
+@@ -1667,7 +1394,7 @@ async def test_execute_with_multiple_interrupts(mock_strands_agent, mock_request
  @pytest.mark.asyncio
  async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_request_context, mock_event_queue):
      """Test that normal completion (no interrupts) still works as before."""
@@ -3145,7 +3146,7 @@ index ecd5e6c..2e2f7f0 100644
  
      mock_result = MagicMock(spec=SAAgentResult)
      mock_result.stop_reason = "end_turn"
-@@ -1687,10 +1413,7 @@ async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_
+@@ -1687,10 +1414,7 @@ async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_
      mock_task.context_id = "ctx-normal"
      mock_request_context.current_task = mock_task
  
@@ -3157,7 +3158,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1700,7 +1423,9 @@ async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_
+@@ -1700,7 +1424,9 @@ async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_
      # Verify completed state was enqueued (not input_required)
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      completed_events = [
@@ -3168,7 +3169,7 @@ index ecd5e6c..2e2f7f0 100644
      ]
      assert len(completed_events) == 1
  
-@@ -1708,14 +1433,14 @@ async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_
+@@ -1708,14 +1434,14 @@ async def test_execute_normal_completion_no_interrupts(mock_strands_agent, mock_
      input_required_events = [
          e
          for e in enqueued_events
@@ -3185,7 +3186,7 @@ index ecd5e6c..2e2f7f0 100644
      executor = StrandsA2AExecutor(mock_strands_agent)
  
      mock_task = MagicMock()
-@@ -1726,17 +1451,13 @@ async def test_execute_setup_failure_raises_server_error(mock_strands_agent, moc
+@@ -1726,17 +1452,13 @@ async def test_execute_setup_failure_raises_server_error(mock_strands_agent, moc
      # No message at all
      mock_request_context.message = None
  
@@ -3204,7 +3205,7 @@ index ecd5e6c..2e2f7f0 100644
      # Make stream_async raise to trigger the error path
      mock_strands_agent.stream_async = MagicMock(side_effect=Exception("Agent error"))
  
-@@ -1747,10 +1468,7 @@ async def test_execute_error_when_task_already_terminal(mock_strands_agent, mock
+@@ -1747,10 +1469,7 @@ async def test_execute_error_when_task_already_terminal(mock_strands_agent, mock
      mock_task.context_id = "ctx-already-done"
      mock_request_context.current_task = mock_task
  
@@ -3216,7 +3217,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1792,7 +1510,9 @@ async def test_cancel_calls_agent_cancel_method(mock_strands_agent, mock_request
+@@ -1792,7 +1511,9 @@ async def test_cancel_calls_agent_cancel_method(mock_strands_agent, mock_request
      # Verify task state is canceled
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      canceled_events = [
@@ -3227,7 +3228,7 @@ index ecd5e6c..2e2f7f0 100644
      ]
      assert len(canceled_events) == 1
  
-@@ -1818,14 +1538,16 @@ async def test_cancel_handles_agent_cancel_exception(mock_strands_agent, mock_re
+@@ -1818,14 +1539,16 @@ async def test_cancel_handles_agent_cancel_exception(mock_strands_agent, mock_re
      # Task should still be transitioned to canceled
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      canceled_events = [
@@ -3246,7 +3247,7 @@ index ecd5e6c..2e2f7f0 100644
      executor = StrandsA2AExecutor(mock_strands_agent)
  
      mock_task = MagicMock()
-@@ -1840,10 +1562,8 @@ async def test_cancel_raises_when_task_already_terminal(mock_strands_agent, mock
+@@ -1840,10 +1563,8 @@ async def test_cancel_raises_when_task_already_terminal(mock_strands_agent, mock
          mock_updater.new_agent_message = MagicMock(return_value=MagicMock())
          MockTaskUpdater.return_value = mock_updater
  
@@ -3258,7 +3259,7 @@ index ecd5e6c..2e2f7f0 100644
          mock_updater.cancel.assert_called_once()
  
  
-@@ -1864,7 +1584,7 @@ async def test_execute_handles_asyncio_cancelled_error(mock_strands_agent, mock_
+@@ -1864,7 +1585,7 @@ async def test_execute_handles_asyncio_cancelled_error(mock_strands_agent, mock_
      """
      import asyncio
  
@@ -3267,7 +3268,7 @@ index ecd5e6c..2e2f7f0 100644
  
      async def mock_stream(content_blocks, **kwargs):
          """Mock streaming that gets cancelled mid-stream."""
-@@ -1880,10 +1600,7 @@ async def test_execute_handles_asyncio_cancelled_error(mock_strands_agent, mock_
+@@ -1880,10 +1601,7 @@ async def test_execute_handles_asyncio_cancelled_error(mock_strands_agent, mock_
      mock_task.context_id = "ctx-cancelled"
      mock_request_context.current_task = mock_task
  
@@ -3279,7 +3280,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1895,12 +1612,14 @@ async def test_execute_handles_asyncio_cancelled_error(mock_strands_agent, mock_
+@@ -1895,12 +1613,14 @@ async def test_execute_handles_asyncio_cancelled_error(mock_strands_agent, mock_
      # But BEFORE re-raising, the task should have been transitioned to canceled
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      canceled_events = [
@@ -3297,7 +3298,7 @@ index ecd5e6c..2e2f7f0 100644
      )
  
  
-@@ -1915,8 +1634,6 @@ async def test_execute_asyncio_cancelled_when_task_already_terminal(
+@@ -1915,8 +1635,6 @@ async def test_execute_asyncio_cancelled_when_task_already_terminal(
      """
      import asyncio
  
@@ -3306,7 +3307,7 @@ index ecd5e6c..2e2f7f0 100644
      async def mock_stream(content_blocks, **kwargs):
          """Async generator that immediately raises CancelledError."""
          yield {"data": "partial"}  # Must yield to be async generator
-@@ -1931,10 +1648,7 @@ async def test_execute_asyncio_cancelled_when_task_already_terminal(
+@@ -1931,10 +1649,7 @@ async def test_execute_asyncio_cancelled_when_task_already_terminal(
      mock_task.context_id = "ctx-cancelled-terminal"
      mock_request_context.current_task = mock_task
  
@@ -3318,7 +3319,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -1968,7 +1682,7 @@ async def test_execute_with_interrupt_empty_list_transitions_to_input_required(
+@@ -1968,7 +1683,7 @@ async def test_execute_with_interrupt_empty_list_transitions_to_input_required(
      no interrupt details. This should STILL transition to input_required — the stop_reason
      is the authoritative signal. Previously this would silently complete the task.
      """
@@ -3327,7 +3328,7 @@ index ecd5e6c..2e2f7f0 100644
  
      mock_result = MagicMock(spec=SAAgentResult)
      mock_result.stop_reason = "interrupt"
-@@ -1986,10 +1700,7 @@ async def test_execute_with_interrupt_empty_list_transitions_to_input_required(
+@@ -1986,10 +1701,7 @@ async def test_execute_with_interrupt_empty_list_transitions_to_input_required(
      mock_task.context_id = "ctx-empty-interrupts"
      mock_request_context.current_task = mock_task
  
@@ -3339,7 +3340,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -2001,16 +1712,18 @@ async def test_execute_with_interrupt_empty_list_transitions_to_input_required(
+@@ -2001,16 +1713,18 @@ async def test_execute_with_interrupt_empty_list_transitions_to_input_required(
      input_required_events = [
          e
          for e in enqueued_events
@@ -3361,7 +3362,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  @pytest.mark.asyncio
-@@ -2022,7 +1735,7 @@ async def test_execute_with_interrupt_none_list_transitions_to_input_required(
+@@ -2022,7 +1736,7 @@ async def test_execute_with_interrupt_none_list_transitions_to_input_required(
      Same logic — the stop_reason is authoritative. None interrupts should
      still result in input_required transition.
      """
@@ -3370,7 +3371,7 @@ index ecd5e6c..2e2f7f0 100644
  
      mock_result = MagicMock(spec=SAAgentResult)
      mock_result.stop_reason = "interrupt"
-@@ -2040,10 +1753,7 @@ async def test_execute_with_interrupt_none_list_transitions_to_input_required(
+@@ -2040,10 +1754,7 @@ async def test_execute_with_interrupt_none_list_transitions_to_input_required(
      mock_task.context_id = "ctx-none-interrupts"
      mock_request_context.current_task = mock_task
  
@@ -3382,7 +3383,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_message = MagicMock()
      mock_message.parts = [mock_part]
      mock_request_context.message = mock_message
-@@ -2054,7 +1764,7 @@ async def test_execute_with_interrupt_none_list_transitions_to_input_required(
+@@ -2054,7 +1765,7 @@ async def test_execute_with_interrupt_none_list_transitions_to_input_required(
      input_required_events = [
          e
          for e in enqueued_events
@@ -3391,7 +3392,7 @@ index ecd5e6c..2e2f7f0 100644
      ]
      assert len(input_required_events) == 1
  
-@@ -2080,7 +1790,9 @@ async def test_cancel_without_hasattr_cancel(mock_strands_agent, mock_request_co
+@@ -2080,7 +1791,9 @@ async def test_cancel_without_hasattr_cancel(mock_strands_agent, mock_request_co
      # Task should still be transitioned to canceled
      enqueued_events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      canceled_events = [
@@ -3402,7 +3403,7 @@ index ecd5e6c..2e2f7f0 100644
      ]
      assert len(canceled_events) == 1
  
-@@ -2148,12 +1860,7 @@ def _make_stub_agent(stream_fn=None, *, messages=None):
+@@ -2148,12 +1861,7 @@ def _make_stub_agent(stream_fn=None, *, messages=None):
  
  def _make_request_context(context_id: str, message_id: str, text: str):
      """Build a RequestContext-like object the executor can consume."""
@@ -3416,7 +3417,7 @@ index ecd5e6c..2e2f7f0 100644
  
      message = MagicMock()
      message.parts = [part]
-@@ -2179,8 +1886,8 @@ def _artifact_texts(mock_event_queue):
+@@ -2179,8 +1887,8 @@ def _artifact_texts(mock_event_queue):
          event = call[0][0]
          if isinstance(event, TaskArtifactUpdateEvent):
              for part in event.artifact.parts:
@@ -3427,7 +3428,7 @@ index ecd5e6c..2e2f7f0 100644
      return texts
  
  
-@@ -2237,9 +1944,8 @@ async def test_execute_raises_when_context_id_missing(mock_strands_agent, mock_e
+@@ -2237,9 +1945,8 @@ async def test_execute_raises_when_context_id_missing(mock_strands_agent, mock_e
      context = _make_request_context("ignored", "m-1", "hello")
      context.context_id = None  # simulate the should-never-happen absent id
  
@@ -3438,7 +3439,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  @pytest.mark.asyncio
-@@ -2415,37 +2121,25 @@ async def test_concurrent_compliant_streaming_uses_distinct_artifact_ids():
+@@ -2415,37 +2122,25 @@ async def test_concurrent_compliant_streaming_uses_distinct_artifact_ids():
  # ── Inbound interrupt responses ──────────────────────────────────────────────
  #
  # Regression coverage for https://github.com/strands-agents/harness-sdk/issues/2948: a client
@@ -3483,7 +3484,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  def _park_interrupt(agent, *interrupt_ids):
-@@ -2476,7 +2170,7 @@ def _request_with_parts(mock_request_context, parts, task_id="task-resume"):
+@@ -2476,7 +2171,7 @@ def _request_with_parts(mock_request_context, parts, task_id="task-resume"):
  async def test_execute_interrupt_response_resumes_parked_interrupt(
      mock_strands_agent, mock_request_context, mock_event_queue
  ):
@@ -3492,7 +3493,7 @@ index ecd5e6c..2e2f7f0 100644
      _park_interrupt(mock_strands_agent, "int-1")
  
      mock_result = MagicMock(spec=SAAgentResult)
-@@ -2539,10 +2233,8 @@ async def test_execute_null_interrupt_response_rejected(mock_strands_agent, mock
+@@ -2539,10 +2234,8 @@ async def test_execute_null_interrupt_response_rejected(mock_strands_agent, mock
  
      _request_with_parts(mock_request_context, [_interrupt_response_part("int-1", None)])
  
@@ -3504,7 +3505,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2581,10 +2273,8 @@ async def test_execute_interrupt_response_for_unknown_id_fails_closed(
+@@ -2581,10 +2274,8 @@ async def test_execute_interrupt_response_for_unknown_id_fails_closed(
  
      _request_with_parts(mock_request_context, [_interrupt_response_part("int-other", {"approved": True})])
  
@@ -3516,7 +3517,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2598,10 +2288,8 @@ async def test_execute_interrupt_response_when_not_parked_fails_closed(
+@@ -2598,10 +2289,8 @@ async def test_execute_interrupt_response_when_not_parked_fails_closed(
  
      _request_with_parts(mock_request_context, [_interrupt_response_part("int-1", {"approved": True})])
  
@@ -3528,7 +3529,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2616,10 +2304,8 @@ async def test_execute_rejected_resume_leaves_interrupt_parked(
+@@ -2616,10 +2305,8 @@ async def test_execute_rejected_resume_leaves_interrupt_parked(
  
      _request_with_parts(mock_request_context, [_interrupt_response_part("int-other", "yes")])
  
@@ -3540,7 +3541,7 @@ index ecd5e6c..2e2f7f0 100644
      assert state.activated
      assert "int-1" in state.interrupts
  
-@@ -2638,10 +2324,8 @@ async def test_execute_duplicate_interrupt_responses_rejected(
+@@ -2638,10 +2325,8 @@ async def test_execute_duplicate_interrupt_responses_rejected(
          [_interrupt_response_part("int-1", {"approved": True}), _interrupt_response_part("int-1", {"approved": False})],
      )
  
@@ -3552,7 +3553,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2666,10 +2350,8 @@ async def test_execute_malformed_interrupt_response_rejected(
+@@ -2666,10 +2351,8 @@ async def test_execute_malformed_interrupt_response_rejected(
  
      _request_with_parts(mock_request_context, [_data_part(malformed)])
  
@@ -3564,7 +3565,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2687,10 +2369,8 @@ async def test_execute_interrupt_response_mixed_with_other_parts_rejected(
+@@ -2687,10 +2370,8 @@ async def test_execute_interrupt_response_mixed_with_other_parts_rejected(
          [_interrupt_response_part("int-1", {"approved": True}), _text_part("and also do something else")],
      )
  
@@ -3576,7 +3577,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2705,10 +2385,8 @@ async def test_execute_new_message_while_parked_fails_closed(
+@@ -2705,10 +2386,8 @@ async def test_execute_new_message_while_parked_fails_closed(
  
      _request_with_parts(mock_request_context, [_text_part("never mind, do something else")])
  
@@ -3588,7 +3589,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_strands_agent.stream_async.assert_not_called()
  
  
-@@ -2716,7 +2394,7 @@ async def test_execute_new_message_while_parked_fails_closed(
+@@ -2716,7 +2395,7 @@ async def test_execute_new_message_while_parked_fails_closed(
  async def test_execute_ordinary_data_part_still_converts_to_text(
      mock_strands_agent, mock_request_context, mock_event_queue
  ):
@@ -3597,7 +3598,7 @@ index ecd5e6c..2e2f7f0 100644
      mock_result = MagicMock(spec=SAAgentResult)
      mock_result.stop_reason = "end_turn"
      mock_result.interrupts = None
-@@ -2740,8 +2418,8 @@ async def test_execute_ordinary_data_part_still_converts_to_text(
+@@ -2740,8 +2419,8 @@ async def test_execute_ordinary_data_part_still_converts_to_text(
  # ── Outbound interrupt advertisement ─────────────────────────────────────────
  #
  # An interrupt id is generated server-side, so a client can only answer an interrupt if the id
@@ -3608,7 +3609,7 @@ index ecd5e6c..2e2f7f0 100644
  
  
  def _input_required_message(mock_event_queue):
-@@ -2750,7 +2428,9 @@ def _input_required_message(mock_event_queue):
+@@ -2750,7 +2429,9 @@ def _input_required_message(mock_event_queue):
  
      events = [call[0][0] for call in mock_event_queue.enqueue_event.call_args_list]
      input_required = [
@@ -3619,7 +3620,7 @@ index ecd5e6c..2e2f7f0 100644
      ]
      assert len(input_required) == 1
      return input_required[0].status.message
-@@ -2784,7 +2464,7 @@ async def test_interrupt_advertises_ids_in_data_part(mock_strands_agent, mock_re
+@@ -2784,7 +2465,7 @@ async def test_interrupt_advertises_ids_in_data_part(mock_strands_agent, mock_re
          [Interrupt(id="v1:tool_call:tu-1:abc", name="approve_campaign", reason={"name": "spring", "limit": 1.5})],
      )
  
@@ -3628,7 +3629,7 @@ index ecd5e6c..2e2f7f0 100644
      tru_data = data_parts
      exp_data = [
          {
-@@ -2814,8 +2494,8 @@ async def test_interrupt_keeps_human_readable_text_part(mock_strands_agent, mock
+@@ -2814,8 +2495,8 @@ async def test_interrupt_keeps_human_readable_text_part(mock_strands_agent, mock
          [Interrupt(id="int-1", name="approval", reason="Need user approval")],
      )
  
@@ -3639,7 +3640,7 @@ index ecd5e6c..2e2f7f0 100644
      assert "approval" in first_part.text
      assert "Need user approval" in first_part.text
  
-@@ -2834,7 +2514,7 @@ async def test_interrupt_advertises_every_pending_id(mock_strands_agent, mock_re
+@@ -2834,7 +2515,7 @@ async def test_interrupt_advertises_every_pending_id(mock_strands_agent, mock_re
          [Interrupt(id="int-1", name="first"), Interrupt(id="int-2", name="second")],
      )
  
@@ -3648,7 +3649,7 @@ index ecd5e6c..2e2f7f0 100644
      tru_ids = [entry["interruptId"] for entry in data_parts[0]["interrupts"]]
      exp_ids = ["int-1", "int-2"]
      assert tru_ids == exp_ids
-@@ -2852,11 +2532,11 @@ class _UnserializableReason:
+@@ -2852,11 +2533,11 @@ class _UnserializableReason:
      ("reason", "exp_reason"),
      [
          (_UnserializableReason(), "<custom reason>"),
@@ -3662,7 +3663,7 @@ index ecd5e6c..2e2f7f0 100644
      ],
  )
  async def test_interrupt_reason_that_is_not_json_falls_back_to_text(
-@@ -2874,7 +2554,7 @@ async def test_interrupt_reason_that_is_not_json_falls_back_to_text(
+@@ -2874,7 +2555,7 @@ async def test_interrupt_reason_that_is_not_json_falls_back_to_text(
          [Interrupt(id="int-1", name="approval", reason=reason)],
      )
  
@@ -3671,7 +3672,7 @@ index ecd5e6c..2e2f7f0 100644
      tru_reason = data_parts[0]["interrupts"][0]["reason"]
      assert tru_reason == exp_reason
  
-@@ -2893,8 +2573,8 @@ async def test_interrupt_reason_survives_wire_serialization(mock_strands_agent,
+@@ -2893,8 +2574,8 @@ async def test_interrupt_reason_survives_wire_serialization(mock_strands_agent,
          [Interrupt(id="int-1", name="approval", reason=float("nan"))],
      )
  
@@ -3682,7 +3683,7 @@ index ecd5e6c..2e2f7f0 100644
      tru_reason = data_parts[0]["data"]["interrupts"][0]["reason"]
      exp_reason = "nan"
      assert tru_reason == exp_reason
-@@ -2907,8 +2587,8 @@ async def test_interrupt_without_details_sends_no_data_part(mock_strands_agent,
+@@ -2907,8 +2588,8 @@ async def test_interrupt_without_details_sends_no_data_part(mock_strands_agent,
      await _run_until_interrupt(executor, mock_strands_agent, mock_request_context, mock_event_queue, [])
  
      parts = _input_required_message(mock_event_queue).parts

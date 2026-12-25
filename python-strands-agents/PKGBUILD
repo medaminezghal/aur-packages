@@ -92,7 +92,7 @@ source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/python/v$pkgver.tar.gz"
         'a2a-sdk-1.x.patch')
 sha256sums=('9ac194db0db010059fd0f18a9bedbe9a5b0187cce7c91f6b1d3ee6609d53a311'
             'b4177603d5b215dbd819c41652452784a6e57810c1865e20754f094ff3120a90'
-            '5ae98f91070325aac1daa565d6441420d8cc9131012a5c24d64a088d2f8a76da')
+            '5270c8de4ed194a6a39f4318204ef03348cf31d41c510c2b7523b074fa510054')
 
 prepare() {
   cd "harness-sdk-python-v$pkgver/strands-py"
