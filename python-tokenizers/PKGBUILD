@@ -14,7 +14,6 @@ license=('Apache-2.0')
 depends=('python'
          'python-huggingface-hub'
          'libgcc'
-         'libstdc++'
          'glibc')
 makedepends=('python-maturin'
              'python-build'
