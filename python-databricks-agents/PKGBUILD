@@ -2,7 +2,7 @@
 # Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
 
 _name=databricks-agents
-pkgname=python-${_name%s}
+pkgname=python-$_name
 pkgver=1.13.0
 pkgrel=1
 pkgdesc='Mosaic AI Agent Framework SDK.'
@@ -25,6 +25,9 @@ depends=('python'
          'python-tqdm'
          'python-urllib3')
 makedepends=('python-installer')
+provides=('python-databricks-agent')
+conflicts=('python-databricks-agent')
+replaces=('python-databricks-agent')
 source=("https://files.pythonhosted.org/packages/py3/${_name::1}/$_name/${_name//-/_}-$pkgver-py3-none-any.whl")
 noextract=("${_name//-/_}-$pkgver-py3-none-any.whl")
 sha256sums=('36f100704085b7eae75c81f6f10f9e23f6980a5d076cc73e438c95164cb982a6')
