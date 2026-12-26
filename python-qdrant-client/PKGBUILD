@@ -24,8 +24,7 @@ makedepends=('python-poetry-core'
              'python-build'
              'python-installer')
 checkdepends=('python-pytest'
-              'python-pytest-asyncio'
-              'python-fastembed')
+              'python-pytest-asyncio')
 optdepends=('python-fastembed: fastembed'
 
             'python-fastembed-gpu: fastembed-gpu')
