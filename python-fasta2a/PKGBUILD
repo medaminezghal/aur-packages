@@ -26,11 +26,12 @@ checkdepends=('python-anyio'
 optdepends=('python-logfire: logfire'
 
             'python-pydantic-ai-slim: pydantic-ai')
-source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/$_name-$pkgver.tar.gz")
-sha256sums=('298f8c85cccfb3affe0b3dfbcf593b214841f5135131926ee50dec69be72209b')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('ca293abdfd980dd3e146160708ce9de71087026d10e2e9a7c9995c86acad6128')
 
 build() {
   cd "$srcdir"/$_name-$pkgver
+  export UV_DYNAMIC_VERSIONING_BYPASS=$pkgver
   python -m build --wheel --no-isolation
 }
 
