@@ -82,8 +82,16 @@ optdepends=('python-accelerate: training'
             'python-sdnq: sdnq'
 
             'python-flashpack: flashpack')
-source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('2495f24d19c2d06944eb238738deb1bd57d7be53caf3679d001ea053b13f43af')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        "flex-attention-cpu-backward.patch")
+sha256sums=('2495f24d19c2d06944eb238738deb1bd57d7be53caf3679d001ea053b13f43af'
+            '96a36336e325dadc02e9fc8a924997b47b36633c523560e051a29f36772192a4')
+
+prepare() {
+  cd "$_name-$pkgver"
+  # python-pytorch 2.16 rejects flex_attention inputs that require gradients on CPU: use scaled_dot_product_attention there
+  patch -Np1 -i ../flex-attention-cpu-backward.patch
+}
 
 build() {
   cd "$_name-$pkgver"
