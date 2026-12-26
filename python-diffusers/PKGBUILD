@@ -102,6 +102,22 @@ prepare() {
   sed -i '/cov += torch\.eye/s/1e-8/1e-6/' src/diffusers/modular_pipelines/helios/denoise.py src/diffusers/pipelines/helios/pipeline_helios_pyramid.py
   # test_encode_prompt_works_in_isolation drops the 16 token limit and pads to 32768 tokens, which needs 11 GiB: keep the limit
   sed -i '/^    pipeline_class = PRXPixelPipeline$/a\    text_stack_component_names = ("text", "tokenizer", "prompt")' tests/pipelines/prx/test_pipeline_prx_pixel.py
+  # guidance has no effect in this test (empty prompts, layer initialized to zero), so rounding decides its result: use a prompt and non-zero weights
+  sed -i '/def test_inference_with_cfg/,/def test_inference_with_prompt_embeds/{s/^        pipe = self.get_pipeline()$/&\n        torch.nn.init.normal_(pipe.transformer.blocks[0].modulation.lin.weight, std=0.02)/;s/self.run_pipe(pipe, guidance/self.run_pipe(pipe, prompt="a prompt", guidance/}' tests/pipelines/prx/test_pipeline_prx_pixel.py
+  # python-transformers 5.27 renamed the past_key_values argument to cache: pass it by position, as upstream does now
+  sed -i '/create_diffusion_decoder_attention_mask(/,/)$/{s/config=self.model.config/self.model.config/;s/inputs_embeds=torch.empty/torch.empty/;s/past_key_values=past_key_values/past_key_values/}' src/diffusers/pipelines/diffusion_gemma/pipeline_diffusion_gemma.py
+  # python-pytorch 2.16 has torch.mps.Stream in every build, which raises RuntimeError without MPS support
+  sed -i '/pytest.raises(AttributeError, match="Stream")/s/AttributeError/(AttributeError, RuntimeError)/' tests/others/test_utils.py
+  # the source folder is named diffusers-$pkgver, not diffusers
+  sed -i 's|"diffusers/tests/others/test_utils.py"|"tests/others/test_utils.py"|' tests/others/test_utils.py
+  # arrays can't be compared with == once they are copied: compare their values, as upstream does now
+  sed -i 's/assert x == unflattened_x$/np.testing.assert_equal(x.images, unflattened_x.images)/' tests/others/test_outputs.py
+  # float16 rounding differs by up to 5e-3 between CPUs: use the tolerance of upstream's other autoencoder tests
+  sed -i 's/torch.float16: (2e-3, 1e-3)/torch.float16: (1e-2, 1e-3)/' tests/models/autoencoders/test_models_autoencoder_kl.py
+  # Python 3.14 rejects a bare % in argparse help strings
+  sed -i 's/which 25% of/which 25%% of/' examples/text_to_image/train_text_to_image_sdxl.py
+  # Python 3.14 starts data loader workers with forkserver, which can't pickle the local functions of this script: use fork
+  sed -i 's/^if __name__ == "__main__":$/&\n    torch.multiprocessing.set_start_method("fork", force=True)/' examples/t2i_adapter/train_t2i_adapter_sdxl.py
 }
 
 build() {
@@ -117,7 +133,7 @@ check() {
     --max-worker-restart=0
     --dist=loadfile
     --override-ini=tmp_path_retention_policy=failed
-    --ignore-glob='*/examples/*lora*'
+    --ignore-glob='examples/*lora*'
   )
   cd "$_name-$pkgver"
   export HF_HUB_DOWNLOAD_TIMEOUT=60
