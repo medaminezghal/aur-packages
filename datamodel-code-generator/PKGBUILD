@@ -22,7 +22,8 @@ depends=('python'
 makedepends=('python-hatch-vcs'
              'python-hatchling'
              'python-build'
-             'python-installer')
+             'python-installer'
+             'git')
 checkdepends=('python-cryptography'
               'python-email-validator'
               'python-hypothesis'
@@ -55,7 +56,6 @@ checkdepends=('python-cryptography'
               'python-ruff'
               'python-openapi-spec-validator'
               'python-prance'
-              'git'
               'jq'
               'nodejs'
               'uv')
@@ -81,11 +81,13 @@ optdepends=('python-pysnooper: debug'
             'python-watchfiles: watch')
 provides=("python-$pkgname=$pkgver")
 conflicts=("python-$pkgname")
-source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
-sha256sums=('2f5748df68accdf52df7796a9545fef4ea46e1089797c580af135eba0ef463a0')
+source=("$pkgname::git+$url.git#tag=$pkgver")
+sha256sums=('fe89e29bd3748a7e76e98134a411ee9d7a4f486e85fe41b537db1295bb491ec3')
 
 prepare() {
-  cd "$pkgname-$pkgver"
+  cd "$pkgname"
+  # Remove stale build artifacts
+  git clean -dfx
   # Use the hatch-vcs version shipped by Arch
   sed -i '/^requires = \[/,/\]/s/"hatch-vcs[<>=!~][^"]*"/"hatch-vcs"/' pyproject.toml
   # Use the hatchling version shipped by Arch
@@ -99,7 +101,7 @@ prepare() {
 }
 
 build() {
-  cd "$pkgname-$pkgver"
+  cd "$pkgname"
   export SETUPTOOLS_SCM_PRETEND_VERSION=$pkgver
   python -m build --wheel --no-isolation
 }
@@ -112,7 +114,7 @@ check() {
     --dist=worksteal
     -m "not perf"
   )
-  cd "$pkgname-$pkgver"
+  cd "$pkgname"
   export DATAMODEL_CODE_GENERATOR_TEST_DEFAULT_FORMATTER=builtin
   python -m venv --system-site-packages test-env
   test-env/bin/python -m installer dist/*.whl
@@ -120,7 +122,7 @@ check() {
 }
 
 package() {
-  cd "$pkgname-$pkgver"
+  cd "$pkgname"
   python -m installer --destdir="$pkgdir" dist/*.whl
   install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
 }
