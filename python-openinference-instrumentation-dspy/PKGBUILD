@@ -29,7 +29,7 @@ checkdepends=('python-pytest'
               'python-urllib3'
               'python-vcrpy')
 optdepends=('python-dspy: instruments')
-source=("$_repo/archive/refs/tags/$pkgname-v$pkgver.tar.gz")
+source=("$_name-$pkgver.tar.gz::$_repo/archive/refs/tags/$pkgname-v$pkgver.tar.gz")
 sha256sums=('7cdcd34188a3f7b37d20113dbf87520006d9e44a02c58f5417cbce1fab674452')
 
 build() {
