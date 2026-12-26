@@ -98,6 +98,10 @@ prepare() {
   sed -i '/^@torch\.jit\.script$/d' src/diffusers/pipelines/kolors/text_encoder.py
   # the tests repeat the same Hugging Face lookups and mostly wait for its limit of 500 anonymous API calls per 5 minutes: remember them
   patch -Np1 -i ../cache-hub-metadata.patch
+  # 1e-8 is below float32 precision, so OpenBLAS finds the covariance matrix not positive-definite: use 1e-6
+  sed -i '/cov += torch\.eye/s/1e-8/1e-6/' src/diffusers/modular_pipelines/helios/denoise.py src/diffusers/pipelines/helios/pipeline_helios_pyramid.py
+  # test_encode_prompt_works_in_isolation drops the 16 token limit and pads to 32768 tokens, which needs 11 GiB: keep the limit
+  sed -i '/^    pipeline_class = PRXPixelPipeline$/a\    text_stack_component_names = ("text", "tokenizer", "prompt")' tests/pipelines/prx/test_pipeline_prx_pixel.py
 }
 
 build() {
