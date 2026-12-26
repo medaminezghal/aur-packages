@@ -35,7 +35,7 @@ prepare() {
 }
 
 build() {
-  cd "$srcdir"/$_name-$pkgver
+  cd "$_name-$pkgver"
   export UV_DYNAMIC_VERSIONING_BYPASS=$pkgver
   python -m build --wheel --no-isolation
 }
@@ -45,12 +45,12 @@ check() {
     -vv
     --disable-warnings
   )
-  cd "$srcdir"/$_name-$pkgver
+  cd "$_name-$pkgver"
   PYTHONPATH=$PWD pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "$srcdir"/$_name-$pkgver
+  cd "$_name-$pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
   install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
 }
