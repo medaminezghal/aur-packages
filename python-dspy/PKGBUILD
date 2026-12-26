@@ -75,6 +75,8 @@ prepare() {
   patch -Np1 -i "$srcdir"/litellm-extra-headers.patch
   # Keep the case-insensitive headers object in the test server, since clients can send header names in lowercase
   sed -i 's/"headers": dict(self\.headers)/"headers": self.headers/' tests/clients/test_registered_providers.py
+  # Newer python-mcp 2 versions leave out the titles generated from field names in tool schemas
+  sed -i 's/{"title": "[^"]*", "type"/{"type"/' tests/utils/test_mcp.py
 }
 
 build() {
