@@ -1,0 +1,113 @@
+# Maintainer: Smoolak <smoolak@gmail.com>
+# Contributor: Daniel Bershatsky <bepshatsky@yandex.ru>
+# Contributor: @xiota
+# Contributor: Alexander F. Rødseth <xyproto@archlinux.org>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=diffusers
+pkgname=python-$_name
+pkgver=0.43.0
+pkgrel=2
+pkgdesc='Pretrained diffusion models for image and audio generation in PyTorch'
+arch=('any')
+url="https://github.com/huggingface/$_name"
+license=('Apache-2.0')
+groups=('huggingface')
+depends=('python'
+         'python-filelock'
+         'python-huggingface-hub'
+         'python-numpy'
+         'python-regex'
+         'python-requests'
+         'python-safetensors'
+         'python-pillow')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+checkdepends=('python-ftfy'
+              'python-datasets'
+              'python-jinja'
+              'python-librosa'
+              'python-parameterized'
+              'python-protobuf'
+              'python-pytest'
+              'python-pytest-timeout'
+              'python-pytest-xdist'
+              'python-requests-mock'
+              'python-sentencepiece'
+              'python-scipy'
+              'python-tiktoken'
+              'python-torchsde'
+              'python-torchvision'
+              'python-transformers'
+              'python-accelerate'
+              'tensorboard'
+              'python-timm'
+              'python-pytorch'
+              'ruff')
+optdepends=('python-accelerate: training'
+            'python-datasets: training'
+            'python-protobuf: training'
+            'tensorboard: training'
+            'python-jinja: training'
+            'python-peft: training'
+            'python-timm: training'
+
+            'python-pytorch: torch'
+            'python-accelerate: torch'
+
+            'python-bitsandbytes: bitsandbytes'
+            'python-accelerate: bitsandbytes'
+
+            'python-gguf: gguf'
+            'python-accelerate: gguf'
+
+            'python-optimum-quanto: optimum_quanto'
+            'python-accelerate: optimum_quanto'
+
+            'python-torchao: torchao'
+            'python-accelerate: torchao'
+
+            'python-nvidia-modelopt: nvidia_modelopt'
+            'python-accelerate: nvidia_modelopt'
+            'python-datasets: nvidia_modelopt'
+            'python-deepspeed: nvidia_modelopt'
+            'python-httpx: nvidia_modelopt'
+            'python-nltk: nvidia_modelopt'
+            'python-peft: nvidia_modelopt'
+            'python-sentencepiece: nvidia_modelopt'
+            'python-tiktoken: nvidia_modelopt'
+            'python-transformers: nvidia_modelopt'
+            'python-wonderwords: nvidia_modelopt'
+
+            'python-sdnq: sdnq'
+
+            'python-flashpack: flashpack')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('2495f24d19c2d06944eb238738deb1bd57d7be53caf3679d001ea053b13f43af')
+
+build() {
+  cd "$_name-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+    -n 4
+    --max-worker-restart=0
+    --dist=loadfile
+    --ignore-glob='*/examples/*lora*'
+  )
+  cd "$_name-$pkgver"
+  export HF_HUB_DOWNLOAD_TIMEOUT=60
+  export OMP_NUM_THREADS=1
+  export PYTEST_TIMEOUT=600
+  PYTHONPATH="$PWD"/src python -P -m pytest "${pytest_options[@]}" tests examples
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}
