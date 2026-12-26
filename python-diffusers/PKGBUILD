@@ -91,6 +91,8 @@ prepare() {
   cd "$_name-$pkgver"
   # python-pytorch 2.16 rejects flex_attention inputs that require gradients on CPU: use scaled_dot_product_attention there
   patch -Np1 -i ../flex-attention-cpu-backward.patch
+  # python-pytorch 2.16 removed torch.jit.script: drop the decorator, the function works without it
+  sed -i '/^@torch\.jit\.script$/d' src/diffusers/pipelines/kolors/text_encoder.py
 }
 
 build() {
