@@ -1,0 +1,54 @@
+# Maintainer: Iyán Méndez Veiga <me (at) iyanmv (dot) com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=json_repair
+pkgname=python-$_name
+pkgver=0.64.10
+pkgrel=2
+pkgdesc='A python module to repair invalid JSON, commonly used to parse the output of LLMs'
+arch=('any')
+url="https://github.com/mangiucugna/$_name"
+license=('MIT')
+depends=('python')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+checkdepends=('python-flask'
+              'python-flask-cors'
+              'python-pytest'
+              'python-pytest-benchmark'
+              'mypy'
+              'python-jsonschema'
+              'python-pydantic')
+optdepends=('python-jsonschema: schema'
+            'python-pydantic: schema')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('e779910e48e03188f9f264d18d41a751bc16da5caaade47e0b967ce7bb3d2928')
+
+prepare() {
+  cd "$_name-$pkgver"
+  # Use the setuptools version shipped by Arch
+  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
+}
+
+build() {
+  cd "$_name-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name-$pkgver"
+  python -m venv --system-site-packages test-env
+  test-env/bin/python -m installer dist/*.whl
+  test-env/bin/python -P -m pytest "${pytest_options[@]}" tests
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
