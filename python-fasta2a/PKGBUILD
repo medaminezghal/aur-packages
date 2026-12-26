@@ -29,6 +29,12 @@ optdepends=('python-logfire: logfire'
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('ca293abdfd980dd3e146160708ce9de71087026d10e2e9a7c9995c86acad6128')
 
+prepare() {
+  cd "$_name-$pkgver"
+  # Use the uv-dynamic-versioning version shipped by Arch
+  sed -i '/^requires = /s/"uv-dynamic-versioning[<>=!~][^"]*"/"uv-dynamic-versioning"/' pyproject.toml
+}
+
 build() {
   cd "$srcdir"/$_name-$pkgver
   export UV_DYNAMIC_VERSIONING_BYPASS=$pkgver
