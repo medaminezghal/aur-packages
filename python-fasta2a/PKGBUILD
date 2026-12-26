@@ -6,7 +6,7 @@ pkgver=2.1.3
 pkgrel=1
 pkgdesc="Convert an AI Agent into a A2A server! ✨"
 arch=('any')
-url="https://github.com/pydantic/fasta2a"
+url="https://github.com/datalayer/fasta2a"
 license=('MIT')
 depends=('python'
          'python-starlette'
