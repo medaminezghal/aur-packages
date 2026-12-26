@@ -15,8 +15,7 @@ depends=('python'
 makedepends=('python-hatchling'
              'python-uv-dynamic-versioning'
              'python-build'
-             'python-installer'
-             'python-wheel')
+             'python-installer')
 checkdepends=('python-anyio'
               'python-asgi-lifespan'
               'python-dirty-equals'
