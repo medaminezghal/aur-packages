@@ -84,9 +84,11 @@ optdepends=('python-accelerate: training'
 
             'python-flashpack: flashpack')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-        "flex-attention-cpu.patch")
+        "flex-attention-cpu.patch"
+        "cache-hub-metadata.patch")
 sha256sums=('2495f24d19c2d06944eb238738deb1bd57d7be53caf3679d001ea053b13f43af'
-            'cee55f0eb0b1440433547cbadeea0480c3997d16434c9ccae6e62828e96bc030')
+            'cee55f0eb0b1440433547cbadeea0480c3997d16434c9ccae6e62828e96bc030'
+            '910cc1a47b424a041ff56a783f395c79ec8c3cb4916ecd5350573c1453c87257')
 
 prepare() {
   cd "$_name-$pkgver"
@@ -94,6 +96,8 @@ prepare() {
   patch -Np1 -i ../flex-attention-cpu.patch
   # python-pytorch 2.16 removed torch.jit.script: drop the decorator, the function works without it
   sed -i '/^@torch\.jit\.script$/d' src/diffusers/pipelines/kolors/text_encoder.py
+  # the tests repeat the same Hugging Face lookups and mostly wait for its limit of 500 anonymous API calls per 5 minutes: remember them
+  patch -Np1 -i ../cache-hub-metadata.patch
 }
 
 build() {
@@ -108,6 +112,7 @@ check() {
     -n 4
     --max-worker-restart=0
     --dist=loadfile
+    --override-ini=tmp_path_retention_policy=failed
     --ignore-glob='*/examples/*lora*'
   )
   cd "$_name-$pkgver"
