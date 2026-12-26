@@ -107,6 +107,8 @@ prepare() {
   sed -i '/def test_inference_with_cfg/,/def test_inference_with_prompt_embeds/{s/^        pipe = self.get_pipeline()$/&\n        torch.nn.init.normal_(pipe.transformer.blocks[0].modulation.lin.weight, std=0.02)/;s/self.run_pipe(pipe, guidance/self.run_pipe(pipe, prompt="a prompt", guidance/}' tests/pipelines/prx/test_pipeline_prx_pixel.py
   # python-transformers 5.27 renamed the past_key_values argument to cache: pass it by position, as upstream does now
   sed -i '/create_diffusion_decoder_attention_mask(/,/)$/{s/config=self.model.config/self.model.config/;s/inputs_embeds=torch.empty/torch.empty/;s/past_key_values=past_key_values/past_key_values/}' src/diffusers/pipelines/diffusion_gemma/pipeline_diffusion_gemma.py
+  # python-opencv has no pip metadata, so it is reported as missing: look for its cv2 module instead
+  sed -i 's/_opencv_available = _opencv_version is not None/_opencv_available = importlib.util.find_spec("cv2") is not None/' src/diffusers/utils/import_utils.py
   # python-pytorch 2.16 has torch.mps.Stream in every build, which raises RuntimeError without MPS support
   sed -i '/pytest.raises(AttributeError, match="Stream")/s/AttributeError/(AttributeError, RuntimeError)/' tests/others/test_utils.py
   # the source folder is named diffusers-$pkgver, not diffusers
