@@ -2,7 +2,7 @@
 
 _name=fasta2a
 pkgname=python-$_name
-pkgver=2.1.1
+pkgver=2.1.2
 pkgrel=1
 pkgdesc="Convert an AI Agent into a A2A server! ✨"
 arch=('any')
@@ -27,7 +27,7 @@ optdepends=('python-logfire: logfire'
 
             'python-pydantic-ai-slim: pydantic-ai')
 source=("https://files.pythonhosted.org/packages/source/${_name::1}/$_name/$_name-$pkgver.tar.gz")
-sha256sums=('cec2b74a6fb14740b28c33a23fd2a59d2ce46efba3240e0124497cffab84652c')
+sha256sums=('6f776d0d1898c0f012cc7fa06cc745733117a9e47d715c5acc15373f2a4844d3')
 
 build() {
   cd "$srcdir"/$_name-$pkgver
