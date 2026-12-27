@@ -18,9 +18,9 @@ depends=('glibc'
 makedepends=('cmake'
              'git')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz"
-        "git+https://codeberg.org/$_name/${_name}Tests.git")
+        "git+https://codeberg.org/$_name/${_name}Tests.git#commit=a265044be07059da908e50bb8312a108fe2ce542")
 sha256sums=('e0cba97bdbcbf8663c40fbce17be5dce37efbd06eae4fd73df7e07dea2cf57f8'
-            'SKIP')
+            'fe0718556c46bc52c5d7bae6ee230e7382809052c5f3f8b3fe44e706e7cdca17')
 
 prepare() {
   cd "$pkgname"
@@ -36,6 +36,7 @@ build() {
                         -DCMAKE_BUILD_TYPE=None
                         -DTETGEN_ENABLE_TESTING=ON
                         -DTESTFILES_REPO="$srcdir/${_name}Tests"
+                        -DTESTFILES_BRANCH=makepkg
                         -Wno-dev)
   cmake -S . -B build "${_cmake_options[@]}"
   cmake --build build
