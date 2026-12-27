@@ -2,7 +2,7 @@
 
 pkgname=seacas
 pkgver=2026.08.11
-pkgrel=3
+pkgrel=4
 pkgdesc="Sandia Engineering Analysis Code Access System: Exodus II, IOSS and mesh tools"
 arch=('x86_64')
 url="https://github.com/sandialabs/$pkgname"
@@ -17,7 +17,7 @@ depends=('glibc'
          'netcdf-openmpi'
          'pnetcdf-openmpi'
          'cgns-parallel'
-         'matio'
+         'libmatio'
          'metis'
          'parmetis'
          'trilinos-zoltan'
