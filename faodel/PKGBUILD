@@ -2,7 +2,7 @@
 
 pkgname=faodel
 pkgver=1.2306.1
-pkgrel=2
+pkgrel=3
 pkgdesc="Flexible, Asynchronous, Object Data-Exchange Libraries for HPC data management"
 arch=('x86_64')
 url="https://github.com/sandialabs/$pkgname"
