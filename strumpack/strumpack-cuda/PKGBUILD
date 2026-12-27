@@ -3,7 +3,7 @@
 _name=STRUMPACK
 pkgname=${_name,,}-cuda
 pkgver=8.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="STRUctured Matrix PACKage: sparse direct solver and preconditioner with hierarchical low-rank compression (with CUDA)"
 arch=('x86_64')
 url="https://github.com/pghysels/$_name"
@@ -23,7 +23,7 @@ depends=('glibc'
          'zfp'
          'butterflypack-cuda'
          'combblas'
-         'sz3'
+         'sz'
          'zstd'
          'papi'
          'magma-cuda'
