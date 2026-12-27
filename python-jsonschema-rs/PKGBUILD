@@ -16,7 +16,8 @@ makedepends=('python-maturin'
              'python-installer'
              'mold'
              'git')
-checkdepends=('python-hypothesis'
+checkdepends=('python-greenlet'
+              'python-hypothesis'
               'python-pytest')
 options=('!strip' 'lto')
 source=("$_name::git+$url.git#tag=python-v$pkgver"
