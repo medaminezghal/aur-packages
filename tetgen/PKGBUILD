@@ -6,7 +6,7 @@
 
 _name=TetGen
 pkgname=${_name,,}
-pkgver=1.6.1
+pkgver=1.6.3
 pkgrel=1
 pkgdesc='A Quality Tetrahedral Mesh Generator and a 3D Delaunay Triangulator'
 arch=('x86_64')
@@ -19,7 +19,7 @@ makedepends=('cmake'
              'git')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz"
         "git+https://codeberg.org/$_name/${_name}Tests.git")
-sha256sums=('03e85f62cfe835539382782e145e1f93ffc163bf172b37fed0f4f68acaf1bccd'
+sha256sums=('e0cba97bdbcbf8663c40fbce17be5dce37efbd06eae4fd73df7e07dea2cf57f8'
             'SKIP')
 
 prepare() {
