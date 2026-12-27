@@ -41,7 +41,15 @@ prepare() {
 build() {
   cd "$_name-$pkgver"
   source /opt/intel/oneapi/setvars.sh
-  make configure prefix=/usr OPENMP=1 OPT="-O2 -march=x86-64 -mtune=generic -ffp-contract=fast -fopenmp-simd" XSMM_DIR=/usr SYCL_DIR="$CMPLR_ROOT" CFLAGS="$CFLAGS -ffat-lto-objects -ffp-contract=fast -fPIC -std=c11 -MMD -MP" CXXFLAGS="$CXXFLAGS -ffat-lto-objects -ffp-contract=fast -fPIC -std=c++11 -MMD -MP" FFLAGS="$FFLAGS -ffat-lto-objects -ffp-contract=fast -fPIC -cpp -MMD -MP"
+  local _make_options=(prefix=/usr
+                       OPENMP=1
+                       "OPT=-O2 -march=x86-64 -mtune=generic -ffp-contract=fast -fopenmp-simd"
+                       XSMM_DIR=/usr
+                       "SYCL_DIR=$CMPLR_ROOT"
+                       "CFLAGS=$CFLAGS -ffat-lto-objects -ffp-contract=fast -fPIC -std=c11 -MMD -MP"
+                       "CXXFLAGS=$CXXFLAGS -ffat-lto-objects -ffp-contract=fast -fPIC -std=c++11 -MMD -MP"
+                       "FFLAGS=$FFLAGS -ffat-lto-objects -ffp-contract=fast -fPIC -cpp -MMD -MP")
+  make configure "${_make_options[@]}"
   make SYCLCXX=icpx SYCL_FLAG="-fsycl -fno-sycl-id-queries-fit-in-int"
 }
 
