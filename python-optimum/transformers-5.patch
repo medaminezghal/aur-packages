@@ -1,3 +1,38 @@
+diff --git a/tests/exporters/common/test_tasks_manager.py b/tests/exporters/common/test_tasks_manager.py
+index a2e7f37..6be03ca 100644
+--- a/tests/exporters/common/test_tasks_manager.py
++++ b/tests/exporters/common/test_tasks_manager.py
+@@ -14,11 +14,17 @@
+ # limitations under the License.
+ import importlib
+ import inspect
++import tempfile
+ from typing import Optional, Set
+ from unittest import TestCase
+ 
+ import pytest
+-from transformers import BertConfig, Pix2StructForConditionalGeneration, VisualBertForQuestionAnswering
++from transformers import (
++    BertConfig,
++    Pix2StructForConditionalGeneration,
++    VisualBertConfig,
++    VisualBertForQuestionAnswering,
++)
+ from transformers.testing_utils import slow
+ 
+ from optimum.exporters.onnx.model_configs import BertOnnxConfig
+@@ -172,7 +178,10 @@ class TasksManagerTestCase(TestCase):
+         model = TasksManager.get_model_from_task("image-to-text", "google/pix2struct-base")
+         self.assertTrue(isinstance(model, Pix2StructForConditionalGeneration))
+ 
+-        model = TasksManager.get_model_from_task("question-answering", "uclanlp/visualbert-vqa")
++        # the weights of uclanlp/visualbert-vqa are in a format that torch.load no longer reads safely
++        with tempfile.TemporaryDirectory() as tmpdirname:
++            VisualBertForQuestionAnswering(VisualBertConfig(num_hidden_layers=1)).save_pretrained(tmpdirname)
++            model = TasksManager.get_model_from_task("question-answering", tmpdirname)
+         self.assertTrue(isinstance(model, VisualBertForQuestionAnswering))
+ 
+     def test_library_detection(self):
 diff --git a/tests/fx/optimization/fx_tracer.py b/tests/fx/optimization/fx_tracer.py
 new file mode 100644
 index 0000000..a149dbb
@@ -122,7 +157,7 @@ index 3aaa7fe..9a4a281 100644
      orig_num_truediv = sum((1 if node.target == operator.truediv else 0 for node in traced.graph.nodes))
      orig_num_mul = sum((1 if node.target == operator.mul else 0 for node in traced.graph.nodes))
 diff --git a/tests/pipelines/test_pipelines.py b/tests/pipelines/test_pipelines.py
-index b006096..2685fb8 100644
+index b006096..3a8fd71 100644
 --- a/tests/pipelines/test_pipelines.py
 +++ b/tests/pipelines/test_pipelines.py
 @@ -74,6 +74,10 @@ class ORTPipelineTest(unittest.TestCase):
@@ -136,7 +171,17 @@ index b006096..2685fb8 100644
      def test_question_answering_pipeline(self):
          """Test question answering ORT pipeline"""
          pipe = optimum_pipeline(task="question-answering", accelerator="ort")
-@@ -123,6 +127,10 @@ class ORTPipelineTest(unittest.TestCase):
+@@ -113,7 +117,8 @@ class ORTPipelineTest(unittest.TestCase):
+ 
+     def test_text_generation_pipeline(self):
+         """Test text generation ORT pipeline"""
+-        pipe = optimum_pipeline(task="text-generation", accelerator="ort")
++        # the default model has 3B parameters since transformers v5
++        pipe = optimum_pipeline(task="text-generation", model="openai-community/gpt2", accelerator="ort")
+         self.assertIsInstance(pipe, Pipeline)
+         text = "The future of AI is"
+         result = pipe(text, **GENERATE_KWARGS)
+@@ -123,6 +128,10 @@ class ORTPipelineTest(unittest.TestCase):
          self.assertIn("generated_text", result[0])
          self.assertTrue(result[0]["generated_text"].startswith(text))
  
@@ -147,7 +192,7 @@ index b006096..2685fb8 100644
      def test_summarization_pipeline(self):
          """Test summarization ORT pipeline"""
          pipe = optimum_pipeline(task="summarization", accelerator="ort")
-@@ -134,6 +142,10 @@ class ORTPipelineTest(unittest.TestCase):
+@@ -134,6 +143,10 @@ class ORTPipelineTest(unittest.TestCase):
          self.assertGreater(len(result), 0)
          self.assertIn("summary_text", result[0])
  
@@ -158,7 +203,7 @@ index b006096..2685fb8 100644
      def test_translation_pipeline(self):
          """Test translation ORT pipeline"""
          pipe = optimum_pipeline(task="translation_en_to_de", accelerator="ort")
-@@ -145,6 +157,10 @@ class ORTPipelineTest(unittest.TestCase):
+@@ -145,6 +158,10 @@ class ORTPipelineTest(unittest.TestCase):
          self.assertGreater(len(result), 0)
          self.assertIn("translation_text", result[0])
  
@@ -169,7 +214,19 @@ index b006096..2685fb8 100644
      def test_text2text_generation_pipeline(self):
          """Test text2text generation ORT pipeline"""
          pipe = optimum_pipeline(task="text2text-generation", accelerator="ort")
-@@ -209,6 +225,10 @@ class ORTPipelineTest(unittest.TestCase):
+@@ -183,7 +200,10 @@ class ORTPipelineTest(unittest.TestCase):
+ 
+     def test_image_segmentation_pipeline(self):
+         """Test image segmentation ORT pipeline"""
+-        pipe = optimum_pipeline(task="image-segmentation", accelerator="ort")
++        # the default model needs timm
++        pipe = optimum_pipeline(
++            task="image-segmentation", model="nvidia/segformer-b0-finetuned-ade-512-512", accelerator="ort"
++        )
+         self.assertIsInstance(pipe, Pipeline)
+         image = self._create_dummy_image()
+         result = pipe(image)
+@@ -209,6 +229,10 @@ class ORTPipelineTest(unittest.TestCase):
          self.assertGreater(len(result), 0)
          self.assertIn("generated_text", result[0])
  
