@@ -1,0 +1,51 @@
+# Maintainer: Luis Martinez <luis dot martinez at disroot dot org>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=sacrebleu
+pkgname=python-$_name
+pkgver=2.6.0
+pkgrel=1
+pkgdesc='Reference BLEU implementation that auto-downloads test sets'
+arch=('any')
+url="https://github.com/mjpost/$_name"
+license=('Apache-2.0')
+depends=('python'
+         'python-portalocker'
+         'python-regex'
+         'python-tabulate'
+         'python-numpy'
+         'python-colorama'
+         'python-lxml')
+makedepends=('python-setuptools'
+             'python-setuptools-scm'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest')
+optdepends=('python-mecab: ja'
+            'python-ipadic: ja'
+
+            'python-mecab-ko: ko'
+            'python-mecab-ko-dic: ko')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('cac2f83f04aa41e885fb751f6f95633921fa79a9a4f2358e24e981ec82cb138e')
+
+build() {
+  cd "$_name-$pkgver"
+  export SETUPTOOLS_SCM_PRETEND_VERSION=$pkgver
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name-$pkgver"
+  export HOME="$srcdir"
+  python -m pytest "${pytest_options[@]}"
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}
