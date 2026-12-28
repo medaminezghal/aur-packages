@@ -1,0 +1,55 @@
+# Maintainer: Ashley Bone <ashley DOT bone AT pm DOT me>
+# Contributor: Carlos Aznarán <caznaranl@uni.pe>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=portalocker
+pkgname=python-$_name
+pkgver=4.5.0
+pkgrel=2
+pkgdesc='Easy, portable file locking API.'
+arch=('any')
+url="https://github.com/wolph/$_name"
+license=('BSD-3-Clause')
+depends=('python')
+makedepends=('python-uv-build'
+             'python-build'
+             'python-installer')
+checkdepends=('python-fakeredis'
+              'python-redis'
+              'python-pytest-rerunfailures'
+              'python-pytest-timeout'
+              'python-pytest'
+              'valkey')
+optdepends=('python-redis: redis')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('e2e54f799a7479348ad9141a549abab5cde2d14411c948df7808c0e2ef0be4d7')
+
+build() {
+  cd "$_name-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+    --override-ini="addopts="
+    --doctest-modules
+    --doctest-glob=*.rst
+    --timeout=20
+    --strict-config
+    --strict-markers
+    -ra
+    -p no:cacheprovider
+  )
+  cd "$_name-$pkgver"
+  valkey-server --bind 127.0.0.1 --port 6379 --dir "$srcdir" --daemonize yes --pidfile "$srcdir"/valkey.pid
+  python -m pytest "${pytest_options[@]}" || { kill "$(cat "$srcdir"/valkey.pid)"; return 1; }
+  kill "$(cat "$srcdir"/valkey.pid)"
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
