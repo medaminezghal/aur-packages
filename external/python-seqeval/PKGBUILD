@@ -1,0 +1,42 @@
+# Maintainer: Zhang.j.k <zhangjk67 at gmail dian com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=seqeval
+pkgname=python-$_name
+pkgver=1.2.2
+pkgrel=2
+pkgdesc='Testing framework for sequence labeling'
+arch=('any')
+url="https://github.com/chakki-works/$_name"
+license=('MIT')
+depends=('python'
+         'python-numpy'
+         'python-scikit-learn')
+makedepends=('python-setuptools'
+             'python-setuptools-scm'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('f8b8638324884b5f5b8fa02600370c55015d6a32a9c100124ce42b4055efdd12')
+
+build() {
+  cd "$_name-$pkgver"
+  export SETUPTOOLS_SCM_PRETEND_VERSION=$pkgver
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name-$pkgver/tests"
+  python -m pytest "${pytest_options[@]}"
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
