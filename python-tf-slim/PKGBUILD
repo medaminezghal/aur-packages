@@ -1,0 +1,58 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=tf-slim
+pkgname=python-$_name
+pkgver=1.1.0.r39.g0567dd1
+pkgrel=1
+pkgdesc='TensorFlow library for defining, training and evaluating complex models'
+arch=('any')
+url="https://github.com/google-research/$_name"
+license=('Apache-2.0')
+depends=('python'
+         'python-absl')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest'
+              'python-numpy'
+              'python-six'
+              'python-tensorflow'
+              'python-tf-keras')
+optdepends=('python-tensorflow: TensorFlow backend'
+
+            'python-tf-keras: batch normalization layers')
+_commit=0567dd1c71f59717680b3d7e9ff9282ab699f30d
+source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz"
+        "keras-3.patch")
+sha256sums=('f308b8471c9bca8baf897bc138f6d7a664795aa1a2a443af8e90edb64f1969b1'
+            '73b2036b85477cdb7618d710fe653deed01914e6816122131fe8cd3ff79e016c')
+
+prepare() {
+  cd "$_name-$_commit"
+  # python-tensorflow no longer gives its old layers through tf.layers with Keras 3: import them from where they are, and batch normalization from python-tf-keras
+  patch -Np1 -i ../keras-3.patch
+  # python-nose is only used to mark a function that pytest does not collect
+  sed -i '/nottest$/d' tf_slim/evaluation_test.py
+  # Accept the rounding errors of values that are around 1000
+  sed -i 's/atol=1e-4/atol=1e-3/' tf_slim/nets/resnet_v1_test.py tf_slim/nets/resnet_v2_test.py
+}
+
+build() {
+  cd "$_name-$_commit"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+    -o python_files="*_test.py"
+  )
+  cd "$_name-$_commit"
+  python -m pytest "${pytest_options[@]}" tf_slim
+}
+
+package() {
+  cd "$_name-$_commit"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}
