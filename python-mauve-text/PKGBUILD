@@ -1,0 +1,60 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=mauve-text
+pkgname=python-$_name
+pkgver=0.4.0
+pkgrel=1
+pkgdesc='Measures the gap between neural text and human text'
+arch=('any')
+url="https://github.com/krishnap25/mauve"
+license=('GPL-3.0-only')
+depends=('python'
+         'python-numpy'
+         'python-scikit-learn'
+         'faiss-cpu'
+         'python-tqdm'
+         'python-requests')
+makedepends=('python-setuptools'
+             'python-wheel'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest'
+              'python-pytorch'
+              'python-transformers')
+optdepends=('python-pytorch: compute features from text'
+            'python-transformers: compute features from text')
+_commit=3531f6648f23ae8a5a235d96aa0f867394036004
+source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz"
+        "https://openaipublic.blob.core.windows.net/gpt-2/output-dataset/v1-amazonfinetune/amazon.valid.jsonl"
+        "https://openaipublic.blob.core.windows.net/gpt-2/output-dataset/v1-amazonfinetune/amazon-xl-1542M.valid.jsonl")
+sha256sums=('34e66f182bf768713edd78d53740799469b6334de526bd0d6c4ffa6e86b68660'
+            '09a0a3c65faa7d2900f954bcf4033d7fd53417ddbbd98cbddf904f2330e37d35'
+            '624267aeee33b822f5d0eec3cb6f3a0f332bc56916f4f0312d72e3785b0dc04d')
+
+prepare() {
+  cd "mauve-$_commit"
+  # Only the last layer is used: don't keep the others and the generation cache in memory, which needs more than 16 GB
+  sed -i -e 's/output_hidden_states=True,/use_cache=False,/' -e 's/outs\.hidden_states\[-1\]/outs.last_hidden_state/' src/mauve/utils.py
+}
+
+build() {
+  cd "mauve-$_commit"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "mauve-$_commit"
+  mkdir -p data
+  cp ../*.jsonl data/
+  export HF_HOME="$srcdir"/hf-home
+  PYTHONPATH="$PWD/src:$PWD" python -m pytest "${pytest_options[@]}" tests
+}
+
+package() {
+  cd "mauve-$_commit"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}
