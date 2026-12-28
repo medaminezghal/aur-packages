@@ -24,6 +24,12 @@ optdepends=('python-redis: redis')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('e2e54f799a7479348ad9141a549abab5cde2d14411c948df7808c0e2ef0be4d7')
 
+prepare() {
+  cd "$_name-$pkgver"
+  # Use the standard library typing module instead of python-typing_extensions
+  sed -i 's/from typing_extensions import/from typing import/' portalocker_tests/test_lock_mode_typing.py
+}
+
 build() {
   cd "$_name-$pkgver"
   python -m build --wheel --no-isolation
@@ -43,8 +49,10 @@ check() {
     -p no:cacheprovider
   )
   cd "$_name-$pkgver"
+  python -m venv --system-site-packages test-env
+  test-env/bin/python -m installer dist/*.whl
   valkey-server --bind 127.0.0.1 --port 6379 --dir "$srcdir" --daemonize yes --pidfile "$srcdir"/valkey.pid
-  python -m pytest "${pytest_options[@]}" || { kill "$(cat "$srcdir"/valkey.pid)"; return 1; }
+  test-env/bin/python -m pytest "${pytest_options[@]}" || { kill "$(cat "$srcdir"/valkey.pid)"; return 1; }
   kill "$(cat "$srcdir"/valkey.pid)"
 }
 
