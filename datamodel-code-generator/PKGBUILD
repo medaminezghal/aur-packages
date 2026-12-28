@@ -90,10 +90,6 @@ prepare() {
   cd "$pkgname"
   # Remove stale build artifacts
   git clean -dfx
-  # Use the hatch-vcs version shipped by Arch
-  sed -i '/^requires = \[/,/\]/s/"hatch-vcs[<>=!~][^"]*"/"hatch-vcs"/' pyproject.toml
-  # Use the hatchling version shipped by Arch
-  sed -i '/^requires = \[/,/\]/s/"hatchling[<>=!~][^"]*"/"hatchling"/' pyproject.toml
   # python-covdefaults isn't needed to run the tests without coverage reports
   sed -i '/^  "covdefaults",$/d' pyproject.toml
   # python-black 26.12 enables a more compact bracket style in preview mode, which the expected outputs don't use
