@@ -1,3 +1,17 @@
+diff --git a/README.md b/README.md
+index bc81d25..f88177b 100644
+--- a/README.md
++++ b/README.md
+@@ -9,8 +9,7 @@ An overview of BLEURT can be found in our our [blog post](https://ai.googleblog.
+ 
+ ## Installation
+ 
+-BLEURT runs in Python 3. It relies heavily on `Tensorflow` (>=1.15) and the
+-library `tf-slim` (>=1.1).
++BLEURT runs in Python 3. It relies heavily on `Tensorflow` (>=1.15).
+ You may install it as follows:
+ 
+ ```
 diff --git a/bleurt/lib/estimator.py b/bleurt/lib/estimator.py
 new file mode 100644
 index 0000000..749424a
@@ -294,10 +308,18 @@ index c36081c..7689500 100644
        input_fn=train_input_fn, max_steps=FLAGS.num_train_steps)
    assert not additional_eval_specs, (
 diff --git a/bleurt/lib/modeling.py b/bleurt/lib/modeling.py
-index 48ff29b..3719384 100644
+index 48ff29b..7a5d4b0 100644
 --- a/bleurt/lib/modeling.py
 +++ b/bleurt/lib/modeling.py
-@@ -230,7 +230,7 @@ class BertModel(object):
+@@ -30,7 +30,6 @@ import numpy as np
+ import six
+ from six.moves import range
+ import tensorflow.compat.v1 as tf
+-import tf_slim
+ 
+ 
+ class BertConfig(object):
+@@ -230,7 +229,7 @@ class BertModel(object):
          # We "pool" the model by simply taking the hidden state corresponding
          # to the first token. We assume that this has been pre-trained
          first_token_tensor = tf.squeeze(self.sequence_output[:, 0:1, :], axis=1)
@@ -306,7 +328,7 @@ index 48ff29b..3719384 100644
              first_token_tensor,
              config.hidden_size,
              activation=tf.tanh,
-@@ -294,6 +294,22 @@ def gelu(x):
+@@ -294,6 +293,22 @@ def gelu(x):
    return x * cdf
  
  
@@ -329,21 +351,40 @@ index 48ff29b..3719384 100644
  def get_activation(activation_string):
    """Maps a string to a Python function, e.g., "relu" => `tf.nn.relu`.
  
+@@ -378,8 +393,16 @@ def dropout(input_tensor, dropout_prob):
+ 
+ def layer_norm(input_tensor, name=None):
+   """Run layer normalization on the last dimension of the tensor."""
+-  return tf_slim.layer_norm(
+-      inputs=input_tensor, begin_norm_axis=-1, begin_params_axis=-1, scope=name)
++  with tf.variable_scope(name, "LayerNorm", [input_tensor]):
++    params_shape = [input_tensor.shape.as_list()[-1]]
++    beta = tf.get_variable(
++        "beta", params_shape, initializer=tf.zeros_initializer())
++    gamma = tf.get_variable(
++        "gamma", params_shape, initializer=tf.ones_initializer())
++    mean, variance = tf.nn.moments(input_tensor, axes=[-1], keepdims=True)
++    return tf.nn.batch_normalization(
++        input_tensor, mean, variance, offset=beta, scale=gamma,
++        variance_epsilon=1e-12)
+ 
+ 
+ def layer_norm_and_dropout(input_tensor, dropout_prob, name=None):
 diff --git a/bleurt/model.py b/bleurt/model.py
-index b3b3b71..33aa5ca 100644
+index b3b3b71..8391d07 100644
 --- a/bleurt/model.py
 +++ b/bleurt/model.py
-@@ -20,8 +20,8 @@ import numpy as np
+@@ -20,8 +20,7 @@ import numpy as np
  from scipy import stats
  import tensorflow.compat.v1 as tf
  
 -from tensorflow.compat.v1 import estimator as tf_estimator
- from tf_slim import metrics
+-from tf_slim import metrics
 +from bleurt.lib import estimator as tf_estimator
  from bleurt.lib import modeling
  
  flags = tf.flags
-@@ -133,12 +133,12 @@ def create_model(bert_config, is_training, input_ids, input_mask, segment_ids,
+@@ -133,12 +132,12 @@ def create_model(bert_config, is_training, input_ids, input_mask, segment_ids,
    for i in range(n_hidden_layers):
      # <float32>[batch_size, hidden_layers_width]
      logging.info("Adding hidden layer {}".format(i + 1))
@@ -358,7 +399,79 @@ index b3b3b71..33aa5ca 100644
        output_layer, 1, bias_initializer=tf.constant_initializer(0.15))
    # <float32>[batch_size]
    predictions = tf.squeeze(predictions, 1)
-@@ -425,7 +425,7 @@ def _serving_input_fn_builder(seq_length):
+@@ -276,18 +275,34 @@ def ranking_loss(predictions, labels):
+ 
+ 
+ # TF ops to compute the metrics.
++def streaming_concat(values):
++  """Concatenates the batches of a tensor along its first dimension."""
++  shape = values.shape.as_list()[1:]
++  array = tf.Variable(
++      tf.zeros([0] + shape, values.dtype),
++      trainable=False,
++      collections=[tf.GraphKeys.LOCAL_VARIABLES, tf.GraphKeys.METRIC_VARIABLES],
++      validate_shape=False,
++      use_resource=False,
++      name="streaming_concat")
++  array.set_shape([None] + shape)
++  update_op = tf.assign(
++      array, tf.concat([array, values], axis=0), validate_shape=False)
++  return tf.identity(array), update_op
++
++
+ def concat_tensors(predictions, ratings, sources=None):
+   """Concatenates batches of ratings and predictions."""
+   concat_predictions_value, concat_predictions_update = (
+-      metrics.streaming_concat(predictions))
++      streaming_concat(predictions))
+   concat_labels_value, concat_labels_update = (
+-      metrics.streaming_concat(ratings))
++      streaming_concat(ratings))
+   if sources is None:
+     return (concat_predictions_value, concat_labels_value,
+             tf.group(concat_predictions_update, concat_labels_update))
+ 
+   concat_sources_value, concat_sources_update = (
+-      metrics.streaming_concat(sources))
++      streaming_concat(sources))
+   return (concat_predictions_value, concat_labels_value, concat_sources_value,
+           tf.group(concat_predictions_update, concat_labels_update,
+                    concat_sources_update))
+@@ -316,6 +331,24 @@ def kendall_tau_metric(predictions, ratings, weights=None):
+     return metric_value, update_op
+ 
+ 
++def pearson_correlation_metric(predictions, ratings):
++  """Builds the computation graph for Pearson correlation metric."""
++
++  def _pearson(x, y):
++    return np.corrcoef(x, y)[0, 1].astype(np.float32)
++
++  with tf.variable_scope("pearson"):
++    concat_predictions_value, concat_labels_value, update_op = (
++        concat_tensors(predictions, ratings))
++    metric_value = tf.reshape(
++        tf.numpy_function(_pearson,
++                          [concat_predictions_value, concat_labels_value],
++                          tf.float32),
++        shape=[])
++
++    return metric_value, update_op
++
++
+ def metric_fn(per_example_loss, pred, ratings):
+   """Metrics for BLEURT experiments."""
+   # Mean of predictions
+@@ -331,7 +364,7 @@ def metric_fn(per_example_loss, pred, ratings):
+   per_example_err = tf.sqrt(squared_diff)
+   mean_err = tf.metrics.mean(per_example_err)
+   # Pearson correlation
+-  correlation = metrics.streaming_pearson_correlation(pred, ratings)
++  correlation = pearson_correlation_metric(pred, ratings)
+   # Kendall Tau
+   kendalltau = kendall_tau_metric(pred, ratings)
+   output = {
+@@ -425,7 +458,7 @@ def _serving_input_fn_builder(seq_length):
            "input_mask": tf.placeholder(tf.int64, shape=[None, seq_length]),
            "segment_ids": tf.placeholder(tf.int64, shape=[None, seq_length])
        }
@@ -367,3 +480,16 @@ index b3b3b71..33aa5ca 100644
        name_to_features)
  
  
+diff --git a/setup.py b/setup.py
+index c3d9f49..3b0a87e 100644
+--- a/setup.py
++++ b/setup.py
+@@ -23,7 +23,7 @@ with open("README.md", "r") as fh:
+   long_description = fh.read()
+ 
+ install_requires = [
+-    "pandas", "numpy", "scipy", "tensorflow", "tf-slim>=1.1", "sentencepiece"
++    "pandas", "numpy", "scipy", "tensorflow", "sentencepiece"
+ ]
+ 
+ setuptools.setup(

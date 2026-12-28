@@ -13,7 +13,6 @@ depends=('python'
          'python-numpy'
          'python-scipy'
          'python-tensorflow'
-         'python-tf-slim'
          'python-sentencepiece')
 makedepends=('python-setuptools'
              'python-build'
@@ -22,11 +21,11 @@ _commit=cebe7e6f996b40910cfaa520a63db47807e3bf5c
 source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz"
         "tensorflow-2.16.patch")
 sha256sums=('20d39bc5000aff8aa65d0f0f446198433db61de5d63e29d24b23fc844385e8d5'
-            'd6cff11f2b3a1ed57d1b6b059194dcc061d0ce2c57ca55555d59a2395aaa5ccc')
+            'ba0a2a70471c8ac4a0baac8400776f8fda6c1662449553b55acf7d20c3b881e0')
 
 prepare() {
   cd "$_name-$_commit"
-  # python-tensorflow removed the estimator module and tf.layers: replace the parts the fine-tuning uses
+  # python-tensorflow removed the estimator module and tf.layers: replace the parts the fine-tuning uses, and tf-slim
   patch -Np1 -i ../tensorflow-2.16.patch
 }
 
