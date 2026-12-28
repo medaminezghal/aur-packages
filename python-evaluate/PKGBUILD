@@ -1,0 +1,152 @@
+# Maintainer: Daniel Bershatsky <bepshatsky@yandex.ru>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=evaluate
+pkgname=python-$_name
+pkgver=0.4.6
+pkgrel=1
+pkgdesc='HuggingFace library for easily evaluating machine learning models and datasets'
+arch=('any')
+url="https://github.com/huggingface/$_name"
+license=('Apache-2.0')
+groups=('huggingface')
+depends=('python'
+         'python-datasets'
+         'python-numpy'
+         'python-dill'
+         'python-pandas'
+         'python-requests'
+         'python-tqdm'
+         'python-xxhash'
+         'python-multiprocess'
+         'python-fsspec'
+         'python-aiohttp'
+         'python-huggingface-hub'
+         'python-packaging')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer'
+             'python-wheel')
+checkdepends=('python-absl'
+              'python-nltk'
+              'python-pytest'
+              'python-tensorflow'
+              'python-pytorch'
+              'python-accelerate'
+              'python-rouge-score'
+              'python-sacrebleu'
+              'python-sacremoses'
+              'python-scipy'
+              'python-seqeval'
+              'python-scikit-learn'
+              'python-jiwer'
+              'python-sentencepiece'
+              'python-transformers'
+              'python-unidecode'
+              'python-six'
+              'python-levenshtein'
+              'python-matplotlib'
+              'faiss-cpu'
+              'python-sarge'
+              'python-lxml'
+              'python-beautifulsoup4'
+              'git'
+              'ffmpeg')
+optdepends=('python-tensorflow: tensorflow'
+
+            'python-tensorflow-cuda: tensorflow_gpu'
+
+            'python-pytorch: torch'
+
+            'python-cookiecutter: template'
+            'python-gradio: template'
+
+            'python-transformers: evaluator'
+            'python-scipy: evaluator')
+_bleurt_commit=cebe7e6f996b40910cfaa520a63db47807e3bf5c
+_coval_commit=87071a6293dc2e786dcfe2ed78e9369c17e41b3b
+_math_commit=985bdc1696e88e8643f081a0ff4719da39f2ae2a
+_rl_commit=50da84ba3fd7c3a5aa211f3906811e1a80c8ed59
+_test_modules=("CharCut-1.1.1"
+               "CharacTER-1.2.0"
+               "bert_score-0.3.13"
+               "mauve-text-0.4.0"
+               "trectools-0.0.50"
+               "bleurt-$_bleurt_commit"
+               "coval-$_coval_commit"
+               "math-$_math_commit"
+               "rl-reliability-metrics-$_rl_commit"
+               "gin-config-0.5.0")
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        "CharCut-1.1.1.tar.gz::https://github.com/BramVanroy/CharCut/archive/refs/tags/v1.1.1.tar.gz"
+        "CharacTER-1.2.0.tar.gz::https://github.com/BramVanroy/CharacTER/archive/refs/tags/v1.2.0.tar.gz"
+        "https://files.pythonhosted.org/packages/source/b/bert_score/bert_score-0.3.13.tar.gz"
+        "https://files.pythonhosted.org/packages/source/m/mauve-text/mauve-text-0.4.0.tar.gz"
+        "https://files.pythonhosted.org/packages/source/t/trectools/trectools-0.0.50.tar.gz"
+        "bleurt-$_bleurt_commit.tar.gz::https://github.com/google-research/bleurt/archive/$_bleurt_commit.tar.gz"
+        "coval-$_coval_commit.tar.gz::https://github.com/ns-moosavi/coval/archive/$_coval_commit.tar.gz"
+        "math-$_math_commit.tar.gz::https://github.com/hendrycks/math/archive/$_math_commit.tar.gz"
+        "rl-reliability-metrics-$_rl_commit.tar.gz::https://github.com/google-research/rl-reliability-metrics/archive/$_rl_commit.tar.gz"
+        "https://files.pythonhosted.org/packages/source/g/gin-config/gin-config-0.5.0.tar.gz"
+        "huggingface-hub-2.patch"
+        "transformers-5.patch"
+        "numpy-2.patch")
+sha256sums=('f504992d7dc5a526a3b8e1fc0f7b990874ae0b3576d5cab92db6438f62e255c4'
+            '3a24d5a1c7a75da1123877bba90c4be895510bf1552300f16e3adcb3d7806b84'
+            '4c5b3919fd15739394be6f310b7bbf46854ff9bd81a047c57852058ea3be88ae'
+            '8ffe5838eac8cdd988b8b1a896af7f49071188c8c011a1ed160d71a9899a2ba4'
+            'a9cd29587d1acdfeb006274839c44ac65aec378fb89cceb368094f4a264fd94f'
+            'ab442c6e25d1f7d772ec01f5fa01429cbd075303d20ba2bdc22ec148d25781ca'
+            '20d39bc5000aff8aa65d0f0f446198433db61de5d63e29d24b23fc844385e8d5'
+            'f00bc758e40a7ce7f482e379b0ec304c476e70451f3bc3840090ba34cb70ba46'
+            'c023b6f44f1dcc271b1095c5249942c8225cf4bda4e96c305bf69b44ff20767f'
+            '9624f54e68aa587f0ad67e2a7917fcbdce15e8fd763581eb073b3bfd1577fc2a'
+            '0c6ea5026ded927c8c93c990b01c695257c1df446e45e549a158cfbc79e19ed6'
+            '88c8768288839da4f8c551a45673c485c2e4d3cdf98a47e53204dd502d5e1363'
+            'b8bc29b5f3521370be395c3729c6b96f5816a2cd5cde3d55d197c21d06aed68c'
+            '74331f0afa86260c15756ac8e11cccf33968b3914033d61ddfcc3c06bd4b624b')
+
+prepare() {
+  cd "$_name-$pkgver"
+  # python-huggingface-hub 2 raises httpx errors instead of requests ones, removed the Repository class evaluate-cli pushes with and needs the namespace of a dataset
+  patch -Np1 -i ../huggingface-hub-2.patch
+  # python-transformers 5 removed the TensorFlow models, several pipelines, some arguments of the metrics' calls and its example scripts: stop using them, and skip the tests of the question answering and text2text generation pipelines
+  patch -Np1 -i ../transformers-5.patch
+  # python-numpy 2 renamed trapz and prints scalars with their type, and python-scikit-learn changed a private function: follow them, and load the metrics of the slow tests from their folders
+  patch -Np1 -i ../numpy-2.patch
+  # python-numpy no longer converts an array of one element to a scalar
+  sed -i 's/lambda x: x)\[0, :\]/lambda x: x.item())[0, :]/' "$srcdir"/rl-reliability-metrics-$_rl_commit/rl_reliability_metrics/metrics/metric_utils.py
+}
+
+build() {
+  cd "$_name-$pkgver"
+  python -m build --wheel --no-isolation
+  local module
+  for module in "${_test_modules[@]}"; do
+    python -m build --wheel --no-isolation "$srcdir"/"$module"
+  done
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name-$pkgver"
+  python -m venv --system-site-packages test-env
+  test-env/bin/python -m installer dist/*.whl
+  local module
+  for module in "${_test_modules[@]}"; do
+    test-env/bin/python -m installer "$srcdir"/"$module"/dist/*.whl
+  done
+  export HF_HOME="$srcdir"/hf-home
+  export HF_HUB_DOWNLOAD_TIMEOUT=60
+  export HF_ALLOW_CODE_EVAL=1
+  export RUN_SLOW=1
+  PATH="$PWD/test-env/bin:$PATH" test-env/bin/python -P -m pytest "${pytest_options[@]}" tests
+}
+
+package() {
+  cd "$_name-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}
