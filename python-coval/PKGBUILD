@@ -1,0 +1,40 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=coval
+pkgname=python-$_name
+pkgver=0.0.1.r1.g87071a6
+pkgrel=1
+pkgdesc='Coreference evaluation tool for the CoNLL and ARRAU datasets'
+arch=('any')
+url="https://github.com/ns-moosavi/$_name"
+license=('MIT')
+depends=('python'
+         'python-numpy'
+         'python-scipy')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest')
+_commit=87071a6293dc2e786dcfe2ed78e9369c17e41b3b
+source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('f00bc758e40a7ce7f482e379b0ec304c476e70451f3bc3840090ba34cb70ba46')
+
+build() {
+  cd "$_name-$_commit"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name-$_commit"
+  python -m pytest "${pytest_options[@]}" unittests.py
+}
+
+package() {
+  cd "$_name-$_commit"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
