@@ -1,0 +1,42 @@
+# Maintainer: Balakrishnan Balasubramanian <aur@balki.me>
+# Maintainer: Philipp A. <flying-sheep@web.de>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=genson
+pkgname=python-$_name
+pkgver=1.4.0
+pkgrel=1
+pkgdesc='GenSON is a powerful, user-friendly JSON Schema generator.'
+arch=('any')
+url='https://github.com/wolverdude/GenSON'
+license=('MIT')
+depends=('python')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer'
+             'python-wheel')
+checkdepends=('python-jsonschema')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('7679a74cea86ce420b052d0322da0d92f76e59f0bdbcd4e5270eff514584568a')
+
+prepare() {
+  cd "GenSON-$pkgver"
+  # Use the setuptools version shipped by Arch
+  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
+}
+
+build() {
+  cd "GenSON-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "GenSON-$pkgver"
+  python -m unittest -v
+}
+
+package() {
+  cd "GenSON-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
