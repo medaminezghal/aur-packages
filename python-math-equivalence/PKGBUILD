@@ -1,0 +1,33 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=math-equivalence
+pkgname=python-$_name
+pkgver=r24.g985bdc1
+pkgrel=1
+pkgdesc='Utility for determining whether two answers to a problem of the MATH dataset are equivalent'
+arch=('any')
+url="https://github.com/hendrycks/math"
+license=('MIT')
+depends=('python')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+_commit=985bdc1696e88e8643f081a0ff4719da39f2ae2a
+source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('c023b6f44f1dcc271b1095c5249942c8225cf4bda4e96c305bf69b44ff20767f')
+
+build() {
+  cd "math-$_commit"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "math-$_commit"
+  python -m unittest -v modeling.math_equivalence_test
+}
+
+package() {
+  cd "math-$_commit"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
