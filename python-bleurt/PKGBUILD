@@ -1,0 +1,49 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=bleurt
+pkgname=python-$_name
+pkgver=0.0.2.r3.gcebe7e6
+pkgrel=1
+pkgdesc='Metric for Natural Language Generation based on transfer learning'
+arch=('any')
+url="https://github.com/google-research/$_name"
+license=('Apache-2.0')
+depends=('python'
+         'python-pandas'
+         'python-numpy'
+         'python-scipy'
+         'python-tensorflow'
+         'python-tf-slim'
+         'python-sentencepiece')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+_commit=cebe7e6f996b40910cfaa520a63db47807e3bf5c
+source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz"
+        "tensorflow-2.16.patch")
+sha256sums=('20d39bc5000aff8aa65d0f0f446198433db61de5d63e29d24b23fc844385e8d5'
+            'd6cff11f2b3a1ed57d1b6b059194dcc061d0ce2c57ca55555d59a2395aaa5ccc')
+
+prepare() {
+  cd "$_name-$_commit"
+  # python-tensorflow removed the estimator module and tf.layers: replace the parts the fine-tuning uses
+  patch -Np1 -i ../tensorflow-2.16.patch
+}
+
+build() {
+  cd "$_name-$_commit"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$_name-$_commit"
+  local test_file
+  for test_file in bleurt/*_test.py; do
+    python -m unittest "$test_file"
+  done
+}
+
+package() {
+  cd "$_name-$_commit"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}

@@ -1,0 +1,369 @@
+diff --git a/bleurt/lib/estimator.py b/bleurt/lib/estimator.py
+new file mode 100644
+index 0000000..749424a
+--- /dev/null
++++ b/bleurt/lib/estimator.py
+@@ -0,0 +1,266 @@
++"""The parts of the TensorFlow 1 Estimator API used by BLEURT.
++
++TensorFlow removed `tf.estimator` in 2.16. This module trains, evaluates and
++exports a `model_fn` in the same way, on one machine and without TPU support.
++"""
++from __future__ import absolute_import
++from __future__ import division
++from __future__ import print_function
++
++import collections
++import os
++import time
++
++import tensorflow.compat.v1 as tf
++
++logging = tf.logging
++
++_CHECKPOINT_NAME = "model.ckpt"
++
++
++class ModeKeys(object):
++  TRAIN = "train"
++  EVAL = "eval"
++  PREDICT = "infer"
++
++
++EstimatorSpec = collections.namedtuple(
++    "EstimatorSpec",
++    ["mode", "loss", "train_op", "eval_metric_ops", "predictions"])
++EstimatorSpec.__new__.__defaults__ = (None,) * 4
++
++RunConfig = collections.namedtuple(
++    "RunConfig", ["model_dir", "tf_random_seed", "save_checkpoints_steps",
++                  "keep_checkpoint_max"])
++
++TrainSpec = collections.namedtuple("TrainSpec", ["input_fn", "max_steps"])
++
++EvalSpec = collections.namedtuple(
++    "EvalSpec", ["name", "input_fn", "exporters", "steps", "start_delay_secs",
++                 "throttle_secs"])
++EvalSpec.__new__.__defaults__ = (None, None, 0, 0)
++
++
++def build_raw_serving_input_receiver_fn(features):
++  """Returns a function that creates placeholders shaped like `features`."""
++  specs = {}
++  for name, tensor in features.items():
++    specs[name] = (tensor.dtype, [None] + tensor.shape.as_list()[1:])
++
++  def serving_input_receiver_fn():
++    return {
++        name: tf.placeholder(dtype, shape=shape, name=name)
++        for name, (dtype, shape) in specs.items()
++    }
++
++  return serving_input_receiver_fn
++
++
++class Estimator(object):
++  """Trains, evaluates and exports the model defined by `model_fn`."""
++
++  def __init__(self, model_fn, config):
++    self._model_fn = model_fn
++    self.config = config
++    self.model_dir = config.model_dir
++
++  def _build(self, features, mode):
++    tf.train.get_or_create_global_step()
++    if self.config.tf_random_seed is not None:
++      tf.set_random_seed(self.config.tf_random_seed)
++    return self._model_fn(
++        features=features, labels=None, mode=mode, params={})
++
++  def _next_batch(self, input_fn):
++    return tf.data.make_one_shot_iterator(input_fn(params={})).get_next()
++
++  def latest_checkpoint(self):
++    return tf.train.latest_checkpoint(self.model_dir)
++
++  def train(self, input_fn, max_steps, after_save):
++    """Trains up to `max_steps`, calls `after_save` after each checkpoint."""
++    checkpoint_path = os.path.join(self.model_dir, _CHECKPOINT_NAME)
++    with tf.Graph().as_default():
++      spec = self._build(self._next_batch(input_fn), ModeKeys.TRAIN)
++      global_step = tf.train.get_global_step()
++      saver = tf.train.Saver(max_to_keep=self.config.keep_checkpoint_max)
++      with tf.Session() as sess, tf.summary.FileWriter(
++          self.model_dir, sess.graph) as writer:
++        latest = self.latest_checkpoint()
++        if latest:
++          logging.info("Restoring parameters from %s", latest)
++          saver.restore(sess, latest)
++          saver.recover_last_checkpoints(
++              tf.train.get_checkpoint_state(
++                  self.model_dir).all_model_checkpoint_paths)
++        else:
++          sess.run([
++              tf.global_variables_initializer(),
++              tf.local_variables_initializer(),
++              tf.tables_initializer()
++          ])
++        step = sess.run(global_step)
++        if step >= max_steps:
++          logging.info("Skipping training since max_steps has already saved.")
++          return
++        saved_step = step
++        while step < max_steps:
++          try:
++            _, loss = sess.run([spec.train_op, spec.loss])
++          except tf.errors.OutOfRangeError:
++            logging.info("The training data is exhausted.")
++            break
++          step = sess.run(global_step)
++          if step == saved_step + 1 or step % 100 == 0 or step >= max_steps:
++            logging.info("loss = %s, step = %s", loss, step)
++            writer.add_summary(
++                tf.Summary(value=[
++                    tf.Summary.Value(tag="loss", simple_value=float(loss))
++                ]), step)
++          if step - saved_step >= self.config.save_checkpoints_steps:
++            saver.save(sess, checkpoint_path, global_step=step)
++            saved_step = step
++            after_save()
++        if step > saved_step:
++          saver.save(sess, checkpoint_path, global_step=step)
++          after_save()
++
++  def evaluate(self, input_fn, steps, name):
++    """Evaluates the latest checkpoint, returns its metrics."""
++    with tf.Graph().as_default():
++      spec = self._build(self._next_batch(input_fn), ModeKeys.EVAL)
++      metrics = dict(spec.eval_metric_ops)
++      metrics["loss"] = tf.metrics.mean(spec.loss)
++      values = {key: value for key, (value, _) in metrics.items()}
++      updates = [update for _, update in metrics.values()]
++      with tf.Session() as sess:
++        sess.run([tf.local_variables_initializer(), tf.tables_initializer()])
++        tf.train.Saver(tf.global_variables()).restore(
++            sess, self.latest_checkpoint())
++        step = 0
++        while steps is None or step < steps:
++          try:
++            sess.run(updates)
++          except tf.errors.OutOfRangeError:
++            break
++          step += 1
++        if not step:
++          raise ValueError("The evaluation data is empty.")
++        results, global_step = sess.run([values, tf.train.get_global_step()])
++
++    results = {key: float(value) for key, value in results.items()}
++    logging.info("Evaluation at step %s: %s", global_step, results)
++    with tf.Graph().as_default(), tf.summary.FileWriter(
++        os.path.join(self.model_dir, "eval_" + name)) as writer:
++      writer.add_summary(
++          tf.Summary(value=[
++              tf.Summary.Value(tag=key, simple_value=value)
++              for key, value in sorted(results.items())
++          ]), global_step)
++    results["global_step"] = int(global_step)
++    return results
++
++  def export_saved_model(self, export_dir_base, serving_input_receiver_fn):
++    """Exports the latest checkpoint as a SavedModel, returns its folder."""
++    timestamp = int(time.time())
++    while tf.io.gfile.exists(os.path.join(export_dir_base, str(timestamp))):
++      timestamp += 1
++    export_dir = os.path.join(export_dir_base, str(timestamp))
++    temp_dir = os.path.join(export_dir_base, "temp-" + str(timestamp))
++    with tf.Graph().as_default():
++      inputs = serving_input_receiver_fn()
++      spec = self._build(dict(inputs), ModeKeys.PREDICT)
++      with tf.Session() as sess:
++        saver = tf.train.Saver(tf.global_variables(), sharded=True)
++        saver.restore(sess, self.latest_checkpoint())
++        signature = tf.saved_model.predict_signature_def(
++            inputs, spec.predictions)
++        builder = tf.saved_model.Builder(temp_dir)
++        builder.add_meta_graph_and_variables(
++            sess, [tf.saved_model.tag_constants.SERVING],
++            signature_def_map={
++                tf.saved_model.signature_constants
++                .DEFAULT_SERVING_SIGNATURE_DEF_KEY: signature
++            },
++            saver=saver,
++            strip_default_attrs=True)
++        builder.save()
++    tf.io.gfile.rename(temp_dir, export_dir)
++    return export_dir
++
++
++class BestExporter(object):
++  """Exports the model each time its evaluation improves."""
++
++  def __init__(self, name, serving_input_receiver_fn, event_file_pattern,
++               compare_fn, exports_to_keep):
++    self.name = name
++    self._serving_input_receiver_fn = serving_input_receiver_fn
++    self._event_file_pattern = event_file_pattern
++    self._compare_fn = compare_fn
++    self._exports_to_keep = exports_to_keep
++    self._best_eval_result = None
++
++  def load_best_result(self, model_dir):
++    """Finds the best evaluation of an earlier, interrupted training."""
++    pattern = os.path.join(model_dir, self._event_file_pattern)
++    for event_file in sorted(tf.io.gfile.glob(pattern)):
++      for event in tf.train.summary_iterator(event_file):
++        result = {
++            value.tag: value.simple_value
++            for value in event.summary.value
++            if value.HasField("simple_value")
++        }
++        if result and self._is_better(result):
++          self._best_eval_result = result
++
++  def _is_better(self, result):
++    return (self._best_eval_result is None or
++            self._compare_fn(self._best_eval_result, result))
++
++  def export(self, estimator, eval_result):
++    if not self._is_better(eval_result):
++      return
++    logging.info("Performing best model export.")
++    self._best_eval_result = eval_result
++    export_dir_base = os.path.join(estimator.model_dir, "export", self.name)
++    estimator.export_saved_model(export_dir_base,
++                                 self._serving_input_receiver_fn)
++    exports = sorted(
++        int(path) for path in tf.io.gfile.listdir(export_dir_base)
++        if path.rstrip("/").isdigit())
++    for export in exports[:-self._exports_to_keep]:
++      tf.io.gfile.rmtree(os.path.join(export_dir_base, str(export)))
++
++
++def train_and_evaluate(estimator, train_spec, eval_spec):
++  """Trains the model, evaluates and exports it after each checkpoint."""
++  exporters = eval_spec.exporters or []
++  for exporter in exporters:
++    exporter.load_best_result(estimator.model_dir)
++  started = time.time()
++  state = {"last_step": None, "last_time": None}
++
++  def evaluate(final=False):
++    now = time.time()
++    checkpoint = estimator.latest_checkpoint()
++    if not checkpoint or checkpoint == state["last_step"]:
++      return
++    if not final:
++      if now - started < eval_spec.start_delay_secs:
++        return
++      if state["last_time"] is not None and (
++          now - state["last_time"] < eval_spec.throttle_secs):
++        return
++    result = estimator.evaluate(eval_spec.input_fn, eval_spec.steps,
++                                eval_spec.name)
++    for exporter in exporters:
++      exporter.export(estimator, result)
++    state["last_step"] = checkpoint
++    state["last_time"] = time.time()
++
++  tf.io.gfile.makedirs(estimator.model_dir)
++  previous = estimator.latest_checkpoint()
++  estimator.train(train_spec.input_fn, train_spec.max_steps, evaluate)
++  if estimator.latest_checkpoint() != previous:
++    evaluate(final=True)
+diff --git a/bleurt/lib/experiment_utils.py b/bleurt/lib/experiment_utils.py
+index c36081c..7689500 100644
+--- a/bleurt/lib/experiment_utils.py
++++ b/bleurt/lib/experiment_utils.py
+@@ -22,8 +22,8 @@ from __future__ import print_function
+ 
+ from absl import flags
+ 
++from bleurt.lib import estimator as tf_estimator
+ import tensorflow.compat.v1 as tf
+-from tensorflow.compat.v1 import estimator as tf_estimator
+ 
+ flags.DEFINE_integer("batch_size", 16, "Batch size.")
+ 
+@@ -66,7 +66,7 @@ def run_experiment(model_fn,
+       save_checkpoints_steps=FLAGS.save_checkpoints_steps,
+       keep_checkpoint_max=FLAGS.keep_checkpoint_max)
+   estimator = tf_estimator.Estimator(
+-      config=run_config, model_fn=model_fn, model_dir=FLAGS.model_dir)
++      config=run_config, model_fn=model_fn)
+   train_spec = tf_estimator.TrainSpec(
+       input_fn=train_input_fn, max_steps=FLAGS.num_train_steps)
+   assert not additional_eval_specs, (
+diff --git a/bleurt/lib/modeling.py b/bleurt/lib/modeling.py
+index 48ff29b..3719384 100644
+--- a/bleurt/lib/modeling.py
++++ b/bleurt/lib/modeling.py
+@@ -230,7 +230,7 @@ class BertModel(object):
+         # We "pool" the model by simply taking the hidden state corresponding
+         # to the first token. We assume that this has been pre-trained
+         first_token_tensor = tf.squeeze(self.sequence_output[:, 0:1, :], axis=1)
+-        self.pooled_output = tf.layers.dense(
++        self.pooled_output = dense(
+             first_token_tensor,
+             config.hidden_size,
+             activation=tf.tanh,
+@@ -294,6 +294,22 @@ def gelu(x):
+   return x * cdf
+ 
+ 
++def dense(inputs, units, activation=None, kernel_initializer=None,
++          bias_initializer=None):
++  """A dense layer with the variable names of `tf.layers.dense`."""
++  with tf.variable_scope(None, default_name="dense"):
++    kernel = tf.get_variable(
++        "kernel",
++        shape=[inputs.shape.as_list()[-1], units],
++        initializer=kernel_initializer or tf.glorot_uniform_initializer())
++    bias = tf.get_variable(
++        "bias",
++        shape=[units],
++        initializer=bias_initializer or tf.zeros_initializer())
++    outputs = tf.nn.bias_add(tf.matmul(inputs, kernel), bias)
++    return activation(outputs) if activation else outputs
++
++
+ def get_activation(activation_string):
+   """Maps a string to a Python function, e.g., "relu" => `tf.nn.relu`.
+ 
+diff --git a/bleurt/model.py b/bleurt/model.py
+index b3b3b71..33aa5ca 100644
+--- a/bleurt/model.py
++++ b/bleurt/model.py
+@@ -20,8 +20,8 @@ import numpy as np
+ from scipy import stats
+ import tensorflow.compat.v1 as tf
+ 
+-from tensorflow.compat.v1 import estimator as tf_estimator
+ from tf_slim import metrics
++from bleurt.lib import estimator as tf_estimator
+ from bleurt.lib import modeling
+ 
+ flags = tf.flags
+@@ -133,12 +133,12 @@ def create_model(bert_config, is_training, input_ids, input_mask, segment_ids,
+   for i in range(n_hidden_layers):
+     # <float32>[batch_size, hidden_layers_width]
+     logging.info("Adding hidden layer {}".format(i + 1))
+-    output_layer = tf.layers.dense(
++    output_layer = modeling.dense(
+         output_layer, hidden_layers_width, activation=tf.nn.relu)
+ 
+   logging.info("Building linear output...")
+   # <float32>[batch_size,1]
+-  predictions = tf.layers.dense(
++  predictions = modeling.dense(
+       output_layer, 1, bias_initializer=tf.constant_initializer(0.15))
+   # <float32>[batch_size]
+   predictions = tf.squeeze(predictions, 1)
+@@ -425,7 +425,7 @@ def _serving_input_fn_builder(seq_length):
+           "input_mask": tf.placeholder(tf.int64, shape=[None, seq_length]),
+           "segment_ids": tf.placeholder(tf.int64, shape=[None, seq_length])
+       }
+-  return tf_estimator.export.build_raw_serving_input_receiver_fn(
++  return tf_estimator.build_raw_serving_input_receiver_fn(
+       name_to_features)
+ 
+ 
