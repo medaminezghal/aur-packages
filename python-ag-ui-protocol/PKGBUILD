@@ -13,8 +13,7 @@ depends=('python'
          'python-pydantic')
 makedepends=('python-uv-build'
              'python-build'
-             'python-installer'
-             'python-wheel')
+             'python-installer')
 source=("$_repo/archive/refs/tags/$_name@$pkgver.tar.gz")
 sha256sums=('a62e36430c0f901233312277aafa9d2e5f7f20394334554e48c26a2ae682ba5f')
 
