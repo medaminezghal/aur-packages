@@ -21,20 +21,19 @@ makedepends=('python-setuptools'
              'python-build'
              'python-installer')
 checkdepends=('python-pytest')
-_commit=f3f32694da5c8ea3e2d1715819969ba5905baf66
-source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz"
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "transformers-5.patch")
-sha256sums=('a6c40cf9bce1c73b669d9472a8169c7229574d92ee16f7bdd946a1b2a8939913'
+sha256sums=('215dc798338cc7c9f13ddefdc60dc6f7a778d72e86a7ceebb1f51f6d2ab5da1f'
             '8a20b354d532450fe0af1b6c9e0a2b632dc1901889aea83a0ca822178c3e09d7')
 
 prepare() {
-  cd "bert_score-$_commit"
+  cd "bert_score-$pkgver"
   # python-transformers 5 ignores add_prefix_space when it encodes a text, which changes the scores, and removed build_inputs_with_special_tokens
   patch -Np1 -i ../transformers-5.patch
 }
 
 build() {
-  cd "bert_score-$_commit"
+  cd "bert_score-$pkgver"
   python -m build --wheel --no-isolation
 }
 
@@ -43,13 +42,13 @@ check() {
     -vv
     --disable-warnings
   )
-  cd "bert_score-$_commit"
+  cd "bert_score-$pkgver"
   export HF_HOME="$srcdir"/hf-home
   python -m pytest "${pytest_options[@]}" tests
 }
 
 package() {
-  cd "bert_score-$_commit"
+  cd "bert_score-$pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
   install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
 }
