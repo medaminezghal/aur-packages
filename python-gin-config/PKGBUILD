@@ -2,52 +2,47 @@
 
 _name=gin-config
 pkgname=python-$_name
-pkgver=0.5.0
+pkgver=0.1alpha
+_pkgver=0.1-alpha
 pkgrel=1
 pkgdesc='Lightweight configuration library for Python'
 arch=('any')
 url="https://github.com/google/$_name"
 license=('Apache-2.0')
-depends=('python')
+depends=('python'
+         'python-six')
 makedepends=('python-setuptools'
              'python-build'
              'python-installer')
 checkdepends=('python-absl'
-              'python-tensorflow'
-              'python-pytorch')
-optdepends=('python-tensorflow: tensorflow'
-
-            'python-pytorch: torch')
-_commit=a5d050f099e8f0255985648ecd5c1ca20d14c61f
-source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz"
-        "python-3.14.patch")
-sha256sums=('9e46a2bec6c7520b690283c7927662b936e811c14447c58ad0fd6e64d714f125'
-            'e306291573d0a4be37ed48658107a7bd054f2b8a2bf5a9ff2b83c34b3801b1b1')
+              'python-tensorflow')
+optdepends=('python-tensorflow: tensorflow')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$_pkgver.tar.gz"
+        "tensorflow-2.patch")
+sha256sums=('cbad280a481d496e3c062226f9f5c383b1021b1cfc00f826c3423ccbcf23b0a7'
+            '5e033f8d7d18dd1e14bfff3b779e351b97c4185fafda602ad711f3ba39b17e8d')
 
 prepare() {
-  cd "$_name-$_commit"
-  # python-tensorflow removed the estimator module: use the hook class it was an alias of
-  sed -i 's/tf\.estimator\.SessionRunHook/tf.compat.v1.train.SessionRunHook/' gin/tf/utils.py
-  # Accept the errors of Python 3.14 in the tests, from upstream's main branch
-  patch -Np1 -i ../python-3.14.patch
+  cd "$_name-$_pkgver"
+  # Replace what newer versions of Python and TensorFlow removed
+  patch -Np1 -i ../tensorflow-2.patch
 }
 
 build() {
-  cd "$_name-$_commit"
+  cd "$_name-$_pkgver"
   python -m build --wheel --no-isolation
 }
 
 check() {
-  cd "$_name-$_commit"
-  cp tests/testdata/dynamic_registration_config_str_test.py gin/testdata/
+  cd "$_name-$_pkgver"
   export TEST_SRCDIR="$PWD"
   local test_file
-  for test_file in tests/*_test.py tests/tf/*_test.py tests/torch/*_test.py; do
+  for test_file in tests/*_test.py tests/tf/*_test.py; do
     PYTHONPATH="$PWD" python "$test_file"
   done
 }
 
 package() {
-  cd "$_name-$_commit"
+  cd "$_name-$_pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
 }

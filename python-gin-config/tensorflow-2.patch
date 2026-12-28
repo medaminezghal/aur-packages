@@ -1,0 +1,295 @@
+diff --git a/gin/config.py b/gin/config.py
+index 04ef767..1132835 100644
+--- a/gin/config.py
++++ b/gin/config.py
+@@ -85,7 +85,7 @@ from __future__ import absolute_import
+ from __future__ import division
+ from __future__ import print_function
+ 
+-import collections
++import collections.abc
+ import contextlib
+ import copy
+ import functools
+@@ -1405,7 +1405,7 @@ def register_file_reader(*args):
+     registration using the supplied readability predicate.
+   """
+   def do_registration(file_reader_fn, is_readable_fn):
+-    if file_reader_fn not in zip(*_FILE_READERS)[0]:
++    if file_reader_fn not in [reader for reader, _ in _FILE_READERS]:
+       _FILE_READERS.append((file_reader_fn, is_readable_fn))
+ 
+   if len(args) == 1:  # It's a decorator.
+@@ -1589,10 +1589,10 @@ def _iterate_flattened_values(value):
+     yield value
+     return
+ 
+-  if isinstance(value, collections.Mapping):
+-    value = collections.ValuesView(value)
++  if isinstance(value, collections.abc.Mapping):
++    value = collections.abc.ValuesView(value)
+ 
+-  if isinstance(value, collections.Iterable):
++  if isinstance(value, collections.abc.Iterable):
+     for nested_value in value:
+       for nested_nested_value in _iterate_flattened_values(nested_value):
+         yield nested_nested_value
+diff --git a/gin/tf/external_configurables.py b/gin/tf/external_configurables.py
+index b309aa5..c91d313 100644
+--- a/gin/tf/external_configurables.py
++++ b/gin/tf/external_configurables.py
+@@ -22,7 +22,7 @@ from __future__ import print_function
+ import functools
+ 
+ import numpy as np
+-import tensorflow as tf
++import tensorflow.compat.v1 as tf
+ 
+ from gin import config
+ 
+diff --git a/gin/tf/utils.py b/gin/tf/utils.py
+index ab27489..7e03882 100644
+--- a/gin/tf/utils.py
++++ b/gin/tf/utils.py
+@@ -21,10 +21,9 @@ from __future__ import print_function
+ 
+ import os
+ 
+-import tensorflow as tf
++import tensorflow.compat.v1 as tf
+ 
+ from tensorflow.core.framework import summary_pb2
+-from tensorflow.python.summary import text_summary
+ 
+ from gin import config
+ 
+@@ -119,8 +118,8 @@ class GinConfigSaverHook(tf.train.SessionRunHook):
+     if self._summarize_config:
+       md_config_str = self._markdownify_operative_config_str(config_str)
+       summary_metadata = summary_pb2.SummaryMetadata()
+-      summary_metadata.plugin_data.plugin_name = text_summary.PLUGIN_NAME
+-      summary_metadata.plugin_data.content = '{}'
++      summary_metadata.plugin_data.plugin_name = 'text'
++      summary_metadata.plugin_data.content = b'{}'
+       text_tensor = tf.make_tensor_proto(md_config_str)
+       summary = summary_pb2.Summary()
+       summary.value.add(
+diff --git a/tests/config_parser_test.py b/tests/config_parser_test.py
+index b1d4f0f..b2f2d28 100644
+--- a/tests/config_parser_test.py
++++ b/tests/config_parser_test.py
+@@ -21,6 +21,7 @@ import ast
+ import collections
+ import pprint
+ import random
++import tokenize
+ 
+ from absl.testing import absltest
+ 
+@@ -110,7 +111,7 @@ class ConfigParserTest(absltest.TestCase):
+     self.assertEqual(parsed_value, ast.literal_eval(literal))
+ 
+   def _assert_raises_syntax_error(self, literal):
+-    with self.assertRaises(SyntaxError):
++    with self.assertRaises((SyntaxError, tokenize.TokenError)):
+       self._parse_value(literal)
+ 
+   def _parse_config(self,
+@@ -158,7 +159,7 @@ class ConfigParserTest(absltest.TestCase):
+         assert_raises.exception.text.strip(),
+         'scope/some_fn.arg2 = Garbage  # <-- Not a valid Python value.')
+     six.assertRegex(self, str(assert_raises.exception),
+-                    r"malformed (string|node or string: <_ast.Name [^\n]+>)\n"
++                    r"malformed node or string.*: Name\([^\n]+\)\n"
+                     r"    Failed to parse token 'Garbage' \(line 3\)")
+ 
+   def testUnknownConfigurableAndMacro(self):
+diff --git a/tests/config_test.py b/tests/config_test.py
+index 211c2a0..b116328 100644
+--- a/tests/config_test.py
++++ b/tests/config_test.py
+@@ -902,7 +902,7 @@ class ConfigTest(absltest.TestCase):
+       config.bind_parameter('a/b/blacklisted_configurable.blacklisted', 0)
+ 
+   def testRequiredArgs(self):
+-    with self.assertRaisesRegexp(RuntimeError, 'arg1.*arg2'):
++    with self.assertRaisesRegex(RuntimeError, 'arg1.*arg2'):
+       required_args(config.REQUIRED, config.REQUIRED, 3)
+ 
+     config.bind_parameter('scope/required_args.arg1', 1)
+@@ -913,7 +913,7 @@ class ConfigTest(absltest.TestCase):
+           (1, 2, 3, 4, 5, 6))
+ 
+   def testRequiredArgsWithVargs(self):
+-    with self.assertRaisesRegexp(RuntimeError, 'arg1.*arg2'):
++    with self.assertRaisesRegex(RuntimeError, 'arg1.*arg2'):
+       required_with_vargs(config.REQUIRED, config.REQUIRED, 3, 4, 5, kwarg1=6)
+ 
+     config.bind_parameter('scope/required_with_vargs.arg1', 1)
+@@ -925,11 +925,11 @@ class ConfigTest(absltest.TestCase):
+       self.assertEqual(expected, actual)
+ 
+   def testRequiredDisallowedInVargs(self):
+-    with self.assertRaisesRegexp(ValueError, 'not allowed'):
++    with self.assertRaisesRegex(ValueError, 'not allowed'):
+       required_with_vargs(1, 2, 3, config.REQUIRED)
+ 
+   def testRequiredKwargs(self):
+-    with self.assertRaisesRegexp(RuntimeError, 'kwarg1.*kwarg2|kwarg2.*kwarg1'):
++    with self.assertRaisesRegex(RuntimeError, 'kwarg1.*kwarg2|kwarg2.*kwarg1'):
+       required_args(1, 2, 3, kwarg1=config.REQUIRED, kwarg2=config.REQUIRED)
+ 
+     config.bind_parameter('scope/required_args.kwarg1', 4)
+@@ -941,7 +941,7 @@ class ConfigTest(absltest.TestCase):
+           (1, 2, 3, 4, 5, 6))
+ 
+   def testRequiredArgsAndKwargs(self):
+-    with self.assertRaisesRegexp(RuntimeError,
++    with self.assertRaisesRegex(RuntimeError,
+                                  'arg2.*kwarg1.*kwarg2|arg2.*kwarg2.*kwarg1'):
+       required_args(
+           1, config.REQUIRED, 3, kwarg1=config.REQUIRED, kwarg2=config.REQUIRED)
+@@ -954,7 +954,7 @@ class ConfigTest(absltest.TestCase):
+           (1, 2, 3, 4, 5, 6))
+ 
+   def testRequiredArgsVkwargs(self):
+-    with self.assertRaisesRegexp(RuntimeError,
++    with self.assertRaisesRegex(RuntimeError,
+                                  'arg2.*kwarg1.*kwarg6|arg2.*kwarg6.*kwarg1'):
+       required_with_vkwargs(
+           1, config.REQUIRED, 3, kwarg1=config.REQUIRED, kwarg6=config.REQUIRED)
+diff --git a/tests/selector_map_test.py b/tests/selector_map_test.py
+index 5297fa4..91a5c73 100644
+--- a/tests/selector_map_test.py
++++ b/tests/selector_map_test.py
+@@ -91,11 +91,11 @@ class SelectorMapTest(absltest.TestCase):
+     sm['a.a.a.name'] = 'one'
+     sm['b.a.a.name'] = 2
+ 
+-    with self.assertRaisesRegexp(KeyError, 'Ambiguous'):
++    with self.assertRaisesRegex(KeyError, 'Ambiguous'):
+       sm.get_match('name')
+-    with self.assertRaisesRegexp(KeyError, 'Ambiguous'):
++    with self.assertRaisesRegex(KeyError, 'Ambiguous'):
+       sm.get_match('a.name')
+-    with self.assertRaisesRegexp(KeyError, 'Ambiguous'):
++    with self.assertRaisesRegex(KeyError, 'Ambiguous'):
+       sm.get_match('a.a.name')
+ 
+     sm.get_match('a.a.a.name')
+diff --git a/tests/tf/config_test.py b/tests/tf/config_test.py
+index 6d44859..84de15a 100644
+--- a/tests/tf/config_test.py
++++ b/tests/tf/config_test.py
+@@ -17,7 +17,7 @@ from __future__ import absolute_import
+ from __future__ import division
+ from __future__ import print_function
+ 
+-import tensorflow as tf
++import tensorflow.compat.v1 as tf
+ 
+ import gin
+ 
+@@ -40,10 +40,11 @@ class TFConfigTest(tf.test.TestCase):
+ 
+       self.assertIn(assert_raises.exception.message,
+                     str(assert_raises.exception))
+-      self.assertRegexpMatches(
+-          str(assert_raises.exception), r"'config_name' \(<function broken")
++      self.assertRegex(
++          str(assert_raises.exception), r"'config_name' \(<function \S*broken")
+       self.assertEqual(assert_raises.exception.op.name, 'strided_slice')
+ 
+ 
+ if __name__ == '__main__':
++  tf.disable_v2_behavior()
+   tf.test.main()
+diff --git a/tests/tf/external_configurables_test.py b/tests/tf/external_configurables_test.py
+index 2ac5674..2dfe0ab 100644
+--- a/tests/tf/external_configurables_test.py
++++ b/tests/tf/external_configurables_test.py
+@@ -18,7 +18,7 @@ from __future__ import division
+ from __future__ import print_function
+ 
+ 
+-import tensorflow as tf
++import tensorflow.compat.v1 as tf
+ 
+ from gin import config
+ # pylint: disable=unused-import
+@@ -59,7 +59,7 @@ class TFConfigTest(tf.test.TestCase):
+     config.parse_config(config_str)
+ 
+     lr, opt = fake_train_model()  # pylint: disable=no-value-for-parameter
+-    global_step = tf.contrib.framework.get_or_create_global_step()
++    global_step = tf.train.get_or_create_global_step()
+     update_global_step = global_step.assign(300000)
+     init = tf.global_variables_initializer()
+ 
+@@ -119,4 +119,5 @@ class TFConfigTest(tf.test.TestCase):
+ 
+ 
+ if __name__ == '__main__':
++  tf.disable_v2_behavior()
+   tf.test.main()
+diff --git a/tests/tf/utils_test.py b/tests/tf/utils_test.py
+index cc81441..0261cf5 100644
+--- a/tests/tf/utils_test.py
++++ b/tests/tf/utils_test.py
+@@ -22,7 +22,7 @@ from __future__ import print_function
+ import os
+ import tempfile
+ 
+-import tensorflow as tf
++import tensorflow.compat.v1 as tf
+ 
+ from gin import config
+ from gin.tf import utils
+@@ -58,6 +58,23 @@ def new_object():
+   return object()
+ 
+ 
++class FakeSummaryWriter(object):
++  """Replaces `tf.contrib.testing.FakeSummaryWriter`."""
++
++  def __init__(self, logdir):
++    self._logdir = logdir
++    self.summaries = {}
++
++  def add_summary(self, summary, global_step):
++    self.summaries.setdefault(global_step, []).append(summary)
++
++  def flush(self):
++    pass
++
++  def assert_summaries(self, test_case, expected_logdir):
++    test_case.assertEqual(expected_logdir, self._logdir)
++
++
+ class GinConfigSaverHookTest(tf.test.TestCase):
+   CONFIG_STR = """
+     configurable_fn.kwarg1 = 10
+@@ -103,7 +120,7 @@ class GinConfigSaverHookTest(tf.test.TestCase):
+           trainable=False)
+ 
+     output_dir = tempfile.mkdtemp()
+-    summary_writer = tf.contrib.testing.FakeSummaryWriter(output_dir)
++    summary_writer = FakeSummaryWriter(output_dir)
+     h = utils.GinConfigSaverHook(
+         output_dir, summary_writer=summary_writer, **kwargs)
+     with tf.train.MonitoredSession(hooks=[h]):
+@@ -184,7 +201,7 @@ class GinConfigSaverHookTest(tf.test.TestCase):
+     summary = summary_writer.summaries[global_step_value][0]
+     self.assertEqual(summary.value[0].tag, 'gin/custom_name')
+ 
+-    summary_lines = summary.value[0].tensor.string_val[0].splitlines()
++    summary_lines = summary.value[0].tensor.string_val[0].decode('utf8').splitlines()
+     markdown = GinConfigSaverHookTest.EXPECTED_MARKDOWN
+     markdown_lines = markdown.strip().splitlines()
+     self.assertEqual(len(summary_lines), len(markdown_lines))
+@@ -204,4 +221,5 @@ class GinConfigSaverHookTest(tf.test.TestCase):
+     self.assertEqual(summary.value[0].tag, 'gin/operative_config')
+ 
+ if __name__ == '__main__':
++  tf.disable_v2_behavior()
+   tf.test.main()
