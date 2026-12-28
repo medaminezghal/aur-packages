@@ -1,0 +1,52 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=trectools
+pkgname=python-$_name
+pkgver=0.0.50
+pkgrel=1
+pkgdesc='Library for assisting Information Retrieval practitioners with TREC-like campaigns'
+arch=('any')
+url="https://github.com/joaopalotti/$_name"
+license=('BSD-3-Clause')
+depends=('python'
+         'python-pandas'
+         'python-numpy'
+         'python-scikit-learn'
+         'python-scipy'
+         'python-sarge'
+         'python-lxml'
+         'python-beautifulsoup4'
+         'python-matplotlib')
+makedepends=('python-setuptools'
+             'python-build'
+             'python-installer')
+checkdepends=('python-pytest')
+_commit=8a896def007e3d657eb29f820ee3de98e2f32691
+source=("$_name-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('8f935d0e6ab75ff5cb2896cad3ab9cc3c7bde622fab9f9adbfc5c77bb73de120')
+
+prepare() {
+  cd "$_name-$_commit"
+  # python-numpy no longer converts an array of one element to a scalar
+  sed -i -e 's/\]\]\.values)/]].values.ravel())/' -e 's/loc\[self\.common_topics\]\.values$/&.ravel()/' unittests/testtreceval.py
+}
+
+build() {
+  cd "$_name-$_commit"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+  )
+  cd "$_name-$_commit"
+  python -m pytest "${pytest_options[@]}" unittests/testtrecrun.py unittests/testtreceval.py
+}
+
+package() {
+  cd "$_name-$_commit"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
