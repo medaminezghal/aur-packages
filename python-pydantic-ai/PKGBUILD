@@ -40,14 +40,11 @@ checkdepends=('python-anyio'
               'python-redis'
               'python-cassetter'
               'python-hypothesis'
-              'python-jsonschema'
               'python-logfire-api'
               'python-pydantic'
               'python-typing-inspection'
               'python-griffelib'
               'python-httpx2'
-              'python-idna'
-              'python-truststore'
               'python-opentelemetry-api'
               'python-rich'
               'python-pyyaml'
@@ -70,9 +67,8 @@ checkdepends=('python-anyio'
               'python-pyperclip'
               'python-websockets'
               'python-fastmcp-slim'
-              'python-email-validator'
+              'python-authlib'
               'python-mcp'
-              'python-packaging'
               'python-py-key-value-aio'
               'python-aiofile'
               'python-cachetools'
@@ -92,6 +88,10 @@ prepare() {
   cd "$_name0-$pkgver"
   # Remove the devtools import: python-devtools is not a checkdepends and test_examples.py is skipped without pydantic_ai_examples
   sed -i '/^from devtools import debug$/d' tests/test_examples.py
+  # Create the missing provider keys in the HF provider fixture, as huggingface-hub 2.8 dropped the conversational providers from its mapping
+  sed -i 's/HARDCODED_MODEL_INFERENCE_MAPPING\[provider\]\[model_id\]/HARDCODED_MODEL_INFERENCE_MAPPING.setdefault(provider, {})[model_id]/' tests/conftest.py
+  # Allow huggingface-hub's one-time package version lookup (importlib.metadata) in the event loop, as huggingface-hub 2 does it while building request headers
+  sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'huggingface_hub\/utils\/_runtime.py', '_get_version'),\n    ('io.TextIOWrapper.read', 'huggingface_hub\/utils\/_runtime.py', '_get_version')," tests/conftest.py
   # Skip the DBOS and Hatchet tests before the imports that fail without them, as python-dbos and python-hatchet-sdk are not packaged
   sed -i "s/^import pytest$/import pytest\n\npytest.importorskip('dbos')/" tests/durable_exec/test_dbos_external_events.py tests/durable_exec/test_dbos_workspace.py
   sed -i "s/^import pytest$/import pytest\n\npytest.importorskip('hatchet_sdk')/" tests/durable_exec/test_hatchet.py tests/durable_exec/test_hatchet_external_events.py
@@ -99,10 +99,6 @@ prepare() {
   sed -i 's/^import httpx$/import httpx2 as httpx/' pydantic_ai_slim/pydantic_ai/models/huggingface.py
   sed -i 's/^from httpx import AsyncClient$/from httpx2 import AsyncClient/' pydantic_ai_slim/pydantic_ai/providers/huggingface.py
   sed -i "s/^import httpx$/import httpx2 as httpx/;s/^    raise TimeoutError$/    raise httpx.TimeoutException('timed out')/" tests/models/test_huggingface.py
-  # Create the missing provider keys in the HF provider fixture, as huggingface-hub 2.8 dropped the conversational providers from its mapping
-  sed -i 's/HARDCODED_MODEL_INFERENCE_MAPPING\[provider\]\[model_id\]/HARDCODED_MODEL_INFERENCE_MAPPING.setdefault(provider, {})[model_id]/' tests/conftest.py
-  # Allow huggingface-hub's one-time package version lookup (importlib.metadata) in the event loop, as huggingface-hub 2 does it while building request headers
-  sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'huggingface_hub\/utils\/_runtime.py', '_get_version'),\n    ('io.TextIOWrapper.read', 'huggingface_hub\/utils\/_runtime.py', '_get_version')," tests/conftest.py
   # Replay the Hugging Face cassettes through the /v1 router with model:provider names, as huggingface-hub 2.8 sends every conversational provider there
   grep -rl --include='*.yaml' 'uri: https://router.huggingface.co/' tests | xargs sed -i -E '/uri: https:\/\/router.huggingface.co\/[a-z]+\/.*chat\/completions/s|co/.*|co/v1/chat/completions|'
   sed -i 's/model: meta-llama\/llama-3.1-8b-instruct$/model: meta-llama\/Llama-3.1-8B-Instruct:novita/' tests/models/cassettes/test_huggingface_logprobs/*.yaml
@@ -118,6 +114,10 @@ prepare() {
   sed -i "s/^    assert 'httpx' in _requirement_names('huggingface-hub')$/    assert 'httpx2' in _requirement_names('huggingface-hub')/" tests/test_httpx2_sdk_readiness.py
   # Expect a status description on the tool spans too, as logfire 6 sets it when an exception is recorded
   sed -i "s/^        (IsStr(regex=r'\\\\w+: \[\\\\s\\\\S\]+') if include_content else None) if name.startswith('invoke_agent') else None$/        IsStr(regex=r'\\\\w+: [\\\\s\\\\S]+') if include_content else None/" tests/test_logfire.py
+}
+
+build() {
+  cd "$_name0-$pkgver"
   # Expect source_authority to be scrubbed, as logfire 6 matches 'auth' in it
   sed -i "/^async def test_run_span_withholds_the_id_of_a_data_part_from_a_capability_the_run_lacks/,/^async def\|^def/s/'source_authority': 'none'/'source_authority': \"[Scrubbed due to 'auth']\"/" tests/models/test_instrumented.py
   # Follow anthropic 2's move of the Bedrock and AWS clients in the BlockBuster exemptions
@@ -135,10 +135,6 @@ prepare() {
   sed -i "s/'\(gw[34]\): \* has no measured lines'/'\1: * is gone'/" tests/test_worker_coverage.py
   # Expect the line of a warning in pydantic_ai too, as the tests run against the installed package instead of the workspace
   sed -i "s/^from .conftest import IsStr, try_import$/from .conftest import IsInt, IsStr, try_import/;s/'function': 'await_maybe'}/'function': 'await_maybe', 'line': IsInt()}/" tests/test_refactor_capture.py
-}
-
-build() {
-  cd "$_name0-$pkgver"
   export UV_DYNAMIC_VERSIONING_BYPASS=$pkgver
   python -m build --wheel --no-isolation ${_name0//-ai/_}$_name4
   python -m build --wheel --no-isolation ${_name0//-/_}_$_name3
@@ -155,13 +151,13 @@ check() {
     -n auto
   )
   cd "$_name0-$pkgver"
-  git init -q
-  git add pydantic_graph
-  git -c user.name=$pkgbase -c user.email=$pkgbase@localhost commit -q --allow-empty -m $pkgver
   python -m venv --system-site-packages test-env
   ln -sf /usr/bin/ruff test-env/bin/ruff
   ln -sf /usr/bin/pytest test-env/bin/pytest
   test-env/bin/python -m installer ${_name0//-ai/_}$_name4/dist/*.whl
+  git init -q
+  git add pydantic_graph
+  git -c user.name=$pkgbase -c user.email=$pkgbase@localhost commit -q --allow-empty -m $pkgver
   test-env/bin/python -m installer ${_name0//-/_}_$_name3/dist/*.whl
   rm -rf test-env/bin/pai
   test-env/bin/python -m installer ${_name0//-ai/_}$_name2/dist/*.whl
@@ -187,8 +183,6 @@ package_python-pydantic-ai-slim() {
   depends+=('python-anyio'
             'python-griffelib'
             'python-httpx2'
-            'python-idna'
-            'python-truststore'
             'python-pydantic'
             'python-pydantic-graph'
             'python-opentelemetry-api'
@@ -205,10 +199,6 @@ package_python-pydantic-ai-slim() {
               'python-google-genai: google'
 
               'python-anthropic: anthropic'
-
-              'python-anthropic: claude-agent'
-              'python-claude-agent-sdk: claude-agent'
-              'python-mcp: claude-agent'
 
               'python-xai-sdk: xai'
 
@@ -274,50 +264,28 @@ package_python-pydantic-ai-slim() {
               'python-tiktoken: elevenlabs-realtime'
               'python-websockets: elevenlabs-realtime'
 
-              'python-livekit: fishaudio-agents-realtime'
-
               'python-fastmcp-slim: mcp'
-              'python-email-validator: mcp'
+              'python-authlib: mcp'
               'python-httpx2: mcp'
               'python-mcp: mcp'
               'python-opentelemetry-api: mcp'
-              'python-packaging: mcp'
               'python-py-key-value-aio: mcp'
               'python-aiofile: mcp'
               'python-anyio: mcp'
               'python-cachetools: mcp'
-              'python-pyyaml: mcp'
               'python-starlette: mcp'
-              'python-truststore: mcp'
 
               'python-fastmcp-tasks: mcp-tasks'
               'python-fastmcp-slim: mcp-tasks'
-              'python-email-validator: mcp-tasks'
+              'python-authlib: mcp-tasks'
               'python-httpx2: mcp-tasks'
               'python-mcp: mcp-tasks'
               'python-opentelemetry-api: mcp-tasks'
-              'python-packaging: mcp-tasks'
               'python-py-key-value-aio: mcp-tasks'
               'python-aiofile: mcp-tasks'
               'python-anyio: mcp-tasks'
               'python-cachetools: mcp-tasks'
-              'python-pyyaml: mcp-tasks'
               'python-starlette: mcp-tasks'
-              'python-truststore: mcp-tasks'
-
-              'python-fastmcp-slim: mcp-skills'
-              'python-email-validator: mcp-skills'
-              'python-httpx2: mcp-skills'
-              'python-mcp: mcp-skills'
-              'python-opentelemetry-api: mcp-skills'
-              'python-packaging: mcp-skills'
-              'python-py-key-value-aio: mcp-skills'
-              'python-aiofile: mcp-skills'
-              'python-anyio: mcp-skills'
-              'python-cachetools: mcp-skills'
-              'python-pyyaml: mcp-skills'
-              'python-starlette: mcp-skills'
-              'python-truststore: mcp-skills'
 
               'python-pydantic-evals: evals'
 
@@ -338,12 +306,8 @@ package_python-pydantic-ai-slim() {
 
               'python-prefect: prefect'
 
-              'python-hatchet-sdk: hatchet'
-
               'python-pyyaml: spec'
-              'python-pydantic-handlebars: spec'
-
-              'python-jsonschema: jsonschema')
+              'python-pydantic-handlebars: spec')
   url="$_repo/tree/main/${_name0//-/_}_$_name3"
   cd "$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" ${_name0//-/_}_$_name3/dist/*.whl
@@ -357,11 +321,8 @@ package_python-pydantic-evals() {
             'python-pydantic'
             'python-pydantic-ai-slim'
             'python-anyio'
-            'python-pyyaml'
-            'python-opentelemetry-api')
-  optdepends=('python-logfire: logfire'
-
-              'python-pytest: pytest')
+            'python-pyyaml')
+  optdepends=('python-logfire: logfire')
   url="$_repo/tree/main/${_name0//-ai/_}$_name2"
   cd "$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" ${_name0//-ai/_}$_name2/dist/*.whl
@@ -381,17 +342,15 @@ package_python-pydantic-ai() {
             'python-pyperclip'
             'python-pyyaml'
             'python-fastmcp-slim'
-            'python-email-validator'
+            'python-authlib'
             'python-httpx2'
             'python-mcp'
             'python-opentelemetry-api'
-            'python-packaging'
             'python-py-key-value-aio'
             'python-aiofile'
             'python-anyio'
             'python-cachetools'
             'python-starlette'
-            'python-truststore'
             'python-pydantic-evals'
             'uvicorn'
             'python-logfire'
@@ -442,41 +401,20 @@ package_python-pydantic-ai() {
 
               'python-temporalio: temporal'
 
-              'python-hatchet-sdk: hatchet'
-
               'python-pyyaml: spec'
               'python-pydantic-handlebars: spec'
 
-              'python-jsonschema: jsonschema'
-
               'python-fastmcp-tasks: mcp-tasks'
               'python-fastmcp-slim: mcp-tasks'
-              'python-email-validator: mcp-tasks'
+              'python-authlib: mcp-tasks'
               'python-httpx2: mcp-tasks'
               'python-mcp: mcp-tasks'
               'python-opentelemetry-api: mcp-tasks'
-              'python-packaging: mcp-tasks'
               'python-py-key-value-aio: mcp-tasks'
               'python-aiofile: mcp-tasks'
               'python-anyio: mcp-tasks'
               'python-cachetools: mcp-tasks'
-              'python-pyyaml: mcp-tasks'
               'python-starlette: mcp-tasks'
-              'python-truststore: mcp-tasks'
-
-              'python-fastmcp-slim: mcp-skills'
-              'python-email-validator: mcp-skills'
-              'python-httpx2: mcp-skills'
-              'python-mcp: mcp-skills'
-              'python-opentelemetry-api: mcp-skills'
-              'python-packaging: mcp-skills'
-              'python-py-key-value-aio: mcp-skills'
-              'python-aiofile: mcp-skills'
-              'python-anyio: mcp-skills'
-              'python-cachetools: mcp-skills'
-              'python-pyyaml: mcp-skills'
-              'python-starlette: mcp-skills'
-              'python-truststore: mcp-skills'
 
               'python-websockets: realtime'
 
@@ -496,9 +434,7 @@ package_python-pydantic-ai() {
 
               'python-openai: elevenlabs-realtime'
               'python-tiktoken: elevenlabs-realtime'
-              'python-websockets: elevenlabs-realtime'
-
-              'python-livekit: fishaudio-agents-realtime')
+              'python-websockets: elevenlabs-realtime')
   url="$_repo"
   cd "$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
