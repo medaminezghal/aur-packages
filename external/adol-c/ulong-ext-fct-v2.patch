@@ -1,0 +1,114 @@
+diff --git a/ADOL-C/src/fo_rev.c b/ADOL-C/src/fo_rev.c
+index 4ee5619..88f3d4e 100644
+--- a/ADOL-C/src/fo_rev.c
++++ b/ADOL-C/src/fo_rev.c
+@@ -383,7 +383,7 @@ int int_reverse_safe(
+ # define ADOLC_EXT_FCT_V2_U edfct2->up
+ # define ADOLC_EXT_FCT_V2_Z edfct2->zp
+ # define ADOLC_EXT_FCT_V2_COMPLETE \
+-    fos_reverse(iArrLength,iArr,nout,nin,outsz,edfct2->up,insz,edfct2->zp,edfct2->x,edfct2->y,edfct2->context)
++    fos_reverse(iArrLength,iArr,nout,nin,ioutsz,edfct2->up,iinsz,edfct2->zp,edfct2->x,edfct2->y,edfct2->context)
+ #else
+ # define ADOLC_EXT_FCT_U edfct->dpp_U
+ # define ADOLC_EXT_FCT_Z edfct->dpp_Z
+@@ -397,7 +397,7 @@ int int_reverse_safe(
+ # define ADOLC_EXT_FCT_V2_U edfct2->Up
+ # define ADOLC_EXT_FCT_V2_Z edfct2->Zp
+ # define ADOLC_EXT_FCT_V2_COMPLETE \
+-  fov_reverse(iArrLength,iArr,nout,nin,outsz,p,edfct2->Up,insz,edfct2->Zp,edfct2->x,edfct2->y, edfct2->context)
++  fov_reverse(iArrLength,iArr,nout,nin,ioutsz,p,edfct2->Up,iinsz,edfct2->Zp,edfct2->x,edfct2->y, edfct2->context)
+ #endif
+ #if !defined(_INT_REV_)
+     locint n, m;
+@@ -409,6 +409,7 @@ int int_reverse_safe(
+     int ext_retc;
+     int oldTraceFlag;
+     locint *insz, *outsz, nin, nout;
++    int *iinsz, *ioutsz;
+ #endif
+ #ifdef ADOLC_AMPI_SUPPORT
+     MPI_Op op;
+@@ -3088,6 +3089,10 @@ int int_reverse_safe(
+                 }
+                 get_locint_r(); /* nout again */
+                 get_locint_r(); /* nin again */
++                iinsz = malloc((nin+nout)*sizeof(int));
++                ioutsz = iinsz + nin;
++                for (loop=0;loop<nin;++loop) iinsz[loop] = insz[loop];
++                for (loop=0;loop<nout;++loop) ioutsz[loop] = outsz[loop];
+                 iArrLength = get_locint_r();
+                 iArr = malloc(iArrLength*sizeof(int));
+                 for (loop=iArrLength-1;loop>=0;--loop) iArr[loop] = get_locint_r();
+@@ -3163,7 +3168,10 @@ int int_reverse_safe(
+                 ADOLC_CURRENT_TAPE_INFOS.traceFlag = oldTraceFlag;
+                 free(iArr);
+                 free(insz);
++                free(iinsz);
+                 insz = 0;
++                iinsz = 0;
++                ioutsz = 0;
+                 iArr = 0;
+                 outsz = 0;
+                 ADOLC_CURRENT_TAPE_INFOS.lowestXLoc_ext_v2 = 0;
+diff --git a/ADOL-C/src/uni5_for.c b/ADOL-C/src/uni5_for.c
+index e96ba6c..0312778 100644
+--- a/ADOL-C/src/uni5_for.c
++++ b/ADOL-C/src/uni5_for.c
+@@ -1034,7 +1034,7 @@ int  hov_forward(
+ #   define ADOLC_EXT_FCT_IARR_COMPLETE \
+     zos_forward_iArr(iArrLength, iArr, n, edfct->dp_x, m, edfct->dp_y)
+ #   define ADOLC_EXT_FCT_V2_COMPLETE \
+-    zos_forward(iArrLength, iArr, nin, nout, insz, edfct2->x, outsz, edfct2->y, edfct2->context)
++    zos_forward(iArrLength, iArr, nin, nout, iinsz, edfct2->x, ioutsz, edfct2->y, edfct2->context)
+ #   define ADOLC_EXT_LOOP
+ #   define ADOLC_EXT_SUBSCRIPT
+ #   define ADOLC_EXT_SUBSCRIPT_START
+@@ -1052,7 +1052,7 @@ int  hov_forward(
+ #   define ADOLC_EXT_POINTER_X edfct->dp_X
+ #   define ADOLC_EXT_POINTER_Y edfct->dp_Y
+ #   define ADOLC_EXT_FCT_V2_COMPLETE \
+-    fos_forward(iArrLength, iArr, nin, nout, insz, edfct2->x, edfct2->xp, outsz, edfct2->y, edfct2->yp, edfct2->context)
++    fos_forward(iArrLength, iArr, nin, nout, iinsz, edfct2->x, edfct2->xp, ioutsz, edfct2->y, edfct2->yp, edfct2->context)
+ #   define ADOLC_EXT_V2_POINTER_X edfct2->xp
+ #   define ADOLC_EXT_V2_POINTER_Y edfct2->yp
+ #   define ADOLC_EXT_LOOP
+@@ -1072,7 +1072,7 @@ int  hov_forward(
+ #   define ADOLC_EXT_POINTER_X edfct->dpp_X
+ #   define ADOLC_EXT_POINTER_Y edfct->dpp_Y
+ #   define ADOLC_EXT_FCT_V2_COMPLETE \
+-    fov_forward(iArrLength, iArr, nin, nout, insz, edfct2->x, p, edfct2->Xp, outsz, edfct2->y, edfct2->Yp, edfct2->context)
++    fov_forward(iArrLength, iArr, nin, nout, iinsz, edfct2->x, p, edfct2->Xp, ioutsz, edfct2->y, edfct2->Yp, edfct2->context)
+ #   define ADOLC_EXT_V2_POINTER_X edfct2->Xp
+ #   define ADOLC_EXT_V2_POINTER_Y edfct2->Yp
+ #   define ADOLC_EXT_LOOP for (loop2 = 0; loop2 < p; ++loop2)
+@@ -1094,6 +1094,7 @@ int  hov_forward(
+     int ext_retc;
+     int nin, nout;
+     locint *insz, *outsz;
++    int *iinsz, *ioutsz;
+ #endif
+ 
+ #if defined(_ABS_NORM_)
+@@ -6327,6 +6328,10 @@ int  hov_forward(
+                 }
+                 get_locint_f(); /* nin again */
+                 get_locint_f(); /* nout again */
++                iinsz = malloc((nin+nout)*sizeof(int));
++                ioutsz = iinsz + nin;
++                for (loop=0;loop<nin;++loop) iinsz[loop] = insz[loop];
++                for (loop=0;loop<nout;++loop) ioutsz[loop] = outsz[loop];
+                 edfct2 = get_ext_diff_fct_v2(ADOLC_CURRENT_TAPE_INFOS.ext_diff_fct_index);
+                 if (edfct2->ADOLC_EXT_FCT_POINTER==NULL)
+                     fail(ADOLC_EXT_DIFF_NULLPOINTER_DIFFFUNC);
+@@ -6396,8 +6401,11 @@ int  hov_forward(
+                 }
+ 
+                 free(insz);
++                free(iinsz);
+                 free(iArr);
+                 insz = 0;
++                iinsz = 0;
++                ioutsz = 0;
+                 iArr = 0;
+                 outsz = 0;
+                 ADOLC_CURRENT_TAPE_INFOS.lowestXLoc_ext_v2 = 0;

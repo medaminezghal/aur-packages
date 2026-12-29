@@ -5,7 +5,7 @@
 # Contributor: Sir-Photch <sir-photch@posteo.me>
 
 pkgname=litellm
-pkgver=1.106.5
+pkgver=1.115.1
 pkgrel=1
 pkgdesc='Library to easily interface with LLM API providers.'
 arch=('x86_64' 'aarch64')
@@ -20,17 +20,18 @@ depends=('python'
          'python-dotenv'
          'python-pyyaml'
          'python-packaging'
-         'python-importlib-metadata'
          'python-tiktoken'
          'python-tokenizers'
          'python-huggingface-hub'
          'python-click'
          'python-jinja'
          'python-aiohttp'
+         'python-anyio'
          'python-pydantic'
          'python-pydantic-settings'
          'python-jsonschema'
          'python-boto3'
+         'python-cachetools'
          'python-certifi'
          'python-typing_extensions'
          'glibc'
@@ -38,18 +39,32 @@ depends=('python'
 makedepends=('python-maturin'
              'python-build'
              'python-installer')
-optdepends=('gunicorn: proxy'
+optdepends=('python-nemo-switchyard: switchyard'
+
+            'python-litellm-proxy: proxy'
+            'python-audioop-lts: proxy'
+            'python-sqlalchemy: proxy'
+            'python-alembic: proxy'
+            'python-psycopg: proxy'
+            'python-casbin: proxy'
+            'gunicorn: proxy'
             'uvicorn: proxy'
             'python-granian: proxy'
             'python-uvloop: proxy'
             'python-fastapi: proxy'
+            'python-opentelemetry-api: proxy'
+            'python-opentelemetry-sdk: proxy'
+            'python-opentelemetry-exporter-otlp: proxy'
+            'python-opentelemetry-instrumentation-fastapi: proxy'
             'python-starlette: proxy'
             'python-backoff: proxy'
             'python-pyyaml: proxy'
             'python-rq: proxy'
-            'python-orjson: proxy'
+            'python-meteorjson: proxy'
             'python-hiredis: proxy'
             'python-apscheduler: proxy'
+            'python-ldap3: proxy'
+            'python-tzdata: proxy'
             'python-fastapi-sso: proxy'
             'python-pyjwt: proxy'
             'python-python-multipart: proxy'
@@ -72,6 +87,7 @@ optdepends=('gunicorn: proxy'
             'python-soundfile: proxy'
             'python-pyroscope-io: proxy'
             'python-expression: proxy'
+            'python-semver: proxy'
             
             'python-rich: cli'
             'python-pyyaml: cli'
@@ -79,6 +95,7 @@ optdepends=('gunicorn: proxy'
             'python-inquirerpy: cli'
             'python-keyring: cli'
             'python-tomlkit: cli'
+            'python-truststore: cli'
             
             'python-prisma: extra_proxy'
             'python-psycopg: extra_proxy'
@@ -92,8 +109,6 @@ optdepends=('gunicorn: proxy'
             
             'python-numpydoc: utils'
             
-            'python-diskcache: caching'
-
             'python-mcp: mcp'
             'python-httpx2: mcp'
             'python-pydantic: mcp'
@@ -109,7 +124,8 @@ optdepends=('gunicorn: proxy'
 
             'python-google-cloud-speech: stt-vertex-chirp'
 
-            'python-nvidia-riva-client: stt-nvidia-riva'
+            'python-grpcio: stt-nvidia-riva'
+            'python-protobuf: stt-nvidia-riva'
             'python-soundfile: stt-nvidia-riva'
             'python-audioread: stt-nvidia-riva'
             'python-numpy: stt-nvidia-riva'
@@ -127,7 +143,7 @@ optdepends=('gunicorn: proxy'
             'python-google-auth: proxy-runtime'
             'python-requests: proxy-runtime'
             'python-grpcio: proxy-runtime'
-            'python-prometheus-client: proxy-runtime'
+            'python-prometheus_client: proxy-runtime'
             'python-langfuse: proxy-runtime'
             'python-opentelemetry-api: proxy-runtime'
             'python-opentelemetry-sdk: proxy-runtime'
@@ -142,13 +158,14 @@ optdepends=('gunicorn: proxy'
             'python-llm-sandbox: proxy-runtime'
             'python-detect-secrets: proxy-runtime')
 provides=("python-${pkgname}")
-options=(!lto !strip)
+options=('!lto' '!strip')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('1290b46a0d4458944ba3b448fb09b928276b82a04487d6ba2457a20f3793a120')
+sha256sums=('5a0543a2455a6ec3d4a454edc9204ff499ed45795cbd9237e303cb3e6b880726')
 
 prepare() {
   cd "$pkgname-$pkgver"
-  sed -i 's/maturin==[0-9.]*/maturin/g' pyproject.toml
+  # Use the maturin version shipped by Arch
+  sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' pyproject.toml
 }
 
 build() {

@@ -2,7 +2,7 @@
 
 _name=databricks-sdk
 pkgname=python-$_name
-pkgver=0.159.0
+pkgver=0.180.0
 pkgrel=1
 pkgdesc='Databricks SDK for Python (Beta).'
 arch=('any')
@@ -36,7 +36,15 @@ optdepends=('ipython: notebook'
             'python-protobuf: sandbox'
             'python-grpcio: sandbox')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('871842647f6b9c393c835355900f8b6893329fd864d8012b2cfbb1fd4ff469a1')
+sha256sums=('e9d3bd73622b9bd0709f8fe24bd0a0268a52aa65c8538916619f7f3b01dd8f6e')
+
+prepare() {
+  cd "$_name-py-$pkgver"
+  # Use the setuptools version shipped by Arch
+  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' pyproject.toml
+  # Give the mocked Google credentials a universe domain (google-auth 2.63 validates it)
+  sed -i '/mocker.patch("google.auth.default", return_value=(mock_creds, "test-project"))/i\    mock_creds.universe_domain = "googleapis.com"' tests/test_auth_profiles.py
+}
 
 build() {
   cd "$_name-py-$pkgver"

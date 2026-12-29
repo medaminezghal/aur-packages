@@ -1,0 +1,38 @@
+# Maintainer: acxz <akashpatel2008 at yahoo dot com>
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name=ColPack
+pkgname=${_name,,}
+pkgver=1.0.10
+pkgrel=2
+pkgdesc="A Graph Coloring Algorithm Package"
+arch=('x86_64')
+url="https://github.com/CSCsw/$_name"
+license=('LGPL-3.0-or-later')
+depends=('glibc'
+         'libgcc'
+         'libstdc++'
+         'libgomp')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('b22ead7da80fa1735291b2d83198adf41bf36101e4fcb2c4f07c1cfacf211c75')
+
+prepare() {
+  cd "$_name-$pkgver"
+  autoreconf -fi
+}
+
+build() {
+  cd "$_name-$pkgver"
+  ./configure --prefix=/usr --enable-openmp
+  make
+}
+
+check() {
+  cd "$_name-$pkgver"
+  make check
+}
+
+package() {
+  cd "$_name-$pkgver"
+  make DESTDIR="$pkgdir" examplesdir=/usr/share/$pkgname/examples install
+}
