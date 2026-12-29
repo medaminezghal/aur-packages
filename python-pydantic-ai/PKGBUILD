@@ -40,11 +40,14 @@ checkdepends=('python-anyio'
               'python-redis'
               'python-cassetter'
               'python-hypothesis'
+              'python-jsonschema'
               'python-logfire-api'
               'python-pydantic'
               'python-typing-inspection'
               'python-griffelib'
               'python-httpx2'
+              'python-idna'
+              'python-truststore'
               'python-opentelemetry-api'
               'python-rich'
               'python-pyyaml'
@@ -67,8 +70,9 @@ checkdepends=('python-anyio'
               'python-pyperclip'
               'python-websockets'
               'python-fastmcp-slim'
-              'python-authlib'
+              'python-email-validator'
               'python-mcp'
+              'python-packaging'
               'python-py-key-value-aio'
               'python-aiofile'
               'python-cachetools'
@@ -183,6 +187,8 @@ package_python-pydantic-ai-slim() {
   depends+=('python-anyio'
             'python-griffelib'
             'python-httpx2'
+            'python-idna'
+            'python-truststore'
             'python-pydantic'
             'python-pydantic-graph'
             'python-opentelemetry-api'
@@ -199,6 +205,10 @@ package_python-pydantic-ai-slim() {
               'python-google-genai: google'
 
               'python-anthropic: anthropic'
+
+              'python-anthropic: claude-agent'
+              'python-claude-agent-sdk: claude-agent'
+              'python-mcp: claude-agent'
 
               'python-xai-sdk: xai'
 
@@ -264,28 +274,50 @@ package_python-pydantic-ai-slim() {
               'python-tiktoken: elevenlabs-realtime'
               'python-websockets: elevenlabs-realtime'
 
+              'python-livekit: fishaudio-agents-realtime'
+
               'python-fastmcp-slim: mcp'
-              'python-authlib: mcp'
+              'python-email-validator: mcp'
               'python-httpx2: mcp'
               'python-mcp: mcp'
               'python-opentelemetry-api: mcp'
+              'python-packaging: mcp'
               'python-py-key-value-aio: mcp'
               'python-aiofile: mcp'
               'python-anyio: mcp'
               'python-cachetools: mcp'
+              'python-pyyaml: mcp'
               'python-starlette: mcp'
+              'python-truststore: mcp'
 
               'python-fastmcp-tasks: mcp-tasks'
               'python-fastmcp-slim: mcp-tasks'
-              'python-authlib: mcp-tasks'
+              'python-email-validator: mcp-tasks'
               'python-httpx2: mcp-tasks'
               'python-mcp: mcp-tasks'
               'python-opentelemetry-api: mcp-tasks'
+              'python-packaging: mcp-tasks'
               'python-py-key-value-aio: mcp-tasks'
               'python-aiofile: mcp-tasks'
               'python-anyio: mcp-tasks'
               'python-cachetools: mcp-tasks'
+              'python-pyyaml: mcp-tasks'
               'python-starlette: mcp-tasks'
+              'python-truststore: mcp-tasks'
+
+              'python-fastmcp-slim: mcp-skills'
+              'python-email-validator: mcp-skills'
+              'python-httpx2: mcp-skills'
+              'python-mcp: mcp-skills'
+              'python-opentelemetry-api: mcp-skills'
+              'python-packaging: mcp-skills'
+              'python-py-key-value-aio: mcp-skills'
+              'python-aiofile: mcp-skills'
+              'python-anyio: mcp-skills'
+              'python-cachetools: mcp-skills'
+              'python-pyyaml: mcp-skills'
+              'python-starlette: mcp-skills'
+              'python-truststore: mcp-skills'
 
               'python-pydantic-evals: evals'
 
@@ -306,8 +338,12 @@ package_python-pydantic-ai-slim() {
 
               'python-prefect: prefect'
 
+              'python-hatchet-sdk: hatchet'
+
               'python-pyyaml: spec'
-              'python-pydantic-handlebars: spec')
+              'python-pydantic-handlebars: spec'
+
+              'python-jsonschema: jsonschema')
   url="$_repo/tree/main/${_name0//-/_}_$_name3"
   cd "$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" ${_name0//-/_}_$_name3/dist/*.whl
@@ -321,8 +357,11 @@ package_python-pydantic-evals() {
             'python-pydantic'
             'python-pydantic-ai-slim'
             'python-anyio'
-            'python-pyyaml')
-  optdepends=('python-logfire: logfire')
+            'python-pyyaml'
+            'python-opentelemetry-api')
+  optdepends=('python-logfire: logfire'
+
+              'python-pytest: pytest')
   url="$_repo/tree/main/${_name0//-ai/_}$_name2"
   cd "$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" ${_name0//-ai/_}$_name2/dist/*.whl
@@ -342,15 +381,17 @@ package_python-pydantic-ai() {
             'python-pyperclip'
             'python-pyyaml'
             'python-fastmcp-slim'
-            'python-authlib'
+            'python-email-validator'
             'python-httpx2'
             'python-mcp'
             'python-opentelemetry-api'
+            'python-packaging'
             'python-py-key-value-aio'
             'python-aiofile'
             'python-anyio'
             'python-cachetools'
             'python-starlette'
+            'python-truststore'
             'python-pydantic-evals'
             'uvicorn'
             'python-logfire'
@@ -401,20 +442,41 @@ package_python-pydantic-ai() {
 
               'python-temporalio: temporal'
 
+              'python-hatchet-sdk: hatchet'
+
               'python-pyyaml: spec'
               'python-pydantic-handlebars: spec'
 
+              'python-jsonschema: jsonschema'
+
               'python-fastmcp-tasks: mcp-tasks'
               'python-fastmcp-slim: mcp-tasks'
-              'python-authlib: mcp-tasks'
+              'python-email-validator: mcp-tasks'
               'python-httpx2: mcp-tasks'
               'python-mcp: mcp-tasks'
               'python-opentelemetry-api: mcp-tasks'
+              'python-packaging: mcp-tasks'
               'python-py-key-value-aio: mcp-tasks'
               'python-aiofile: mcp-tasks'
               'python-anyio: mcp-tasks'
               'python-cachetools: mcp-tasks'
+              'python-pyyaml: mcp-tasks'
               'python-starlette: mcp-tasks'
+              'python-truststore: mcp-tasks'
+
+              'python-fastmcp-slim: mcp-skills'
+              'python-email-validator: mcp-skills'
+              'python-httpx2: mcp-skills'
+              'python-mcp: mcp-skills'
+              'python-opentelemetry-api: mcp-skills'
+              'python-packaging: mcp-skills'
+              'python-py-key-value-aio: mcp-skills'
+              'python-aiofile: mcp-skills'
+              'python-anyio: mcp-skills'
+              'python-cachetools: mcp-skills'
+              'python-pyyaml: mcp-skills'
+              'python-starlette: mcp-skills'
+              'python-truststore: mcp-skills'
 
               'python-websockets: realtime'
 
@@ -434,7 +496,9 @@ package_python-pydantic-ai() {
 
               'python-openai: elevenlabs-realtime'
               'python-tiktoken: elevenlabs-realtime'
-              'python-websockets: elevenlabs-realtime')
+              'python-websockets: elevenlabs-realtime'
+
+              'python-livekit: fishaudio-agents-realtime')
   url="$_repo"
   cd "$_name0-$pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
