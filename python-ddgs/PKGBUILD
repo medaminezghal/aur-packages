@@ -39,7 +39,6 @@ check() {
   local pytest_options=(
     -vv
     --disable-warnings
-    --deselect tests/ddgs_test.py::test_videos_search
   )
   cd "$_name-$pkgver"
   PYTHONPATH=$PWD pytest "${pytest_options[@]}" tests
