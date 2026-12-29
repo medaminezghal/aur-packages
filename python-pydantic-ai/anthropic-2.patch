@@ -1,24 +1,5 @@
-diff --git a/pydantic_ai_slim/pydantic_ai/models/anthropic/__init__.py b/pydantic_ai_slim/pydantic_ai/models/anthropic/__init__.py
-index 49ca941..2a39454 100644
---- a/pydantic_ai_slim/pydantic_ai/models/anthropic/__init__.py
-+++ b/pydantic_ai_slim/pydantic_ai/models/anthropic/__init__.py
-@@ -491,8 +491,12 @@ def _with_max_retries(client: AsyncAnthropicClient, model_settings: ModelSetting
-     """The client to send one request with, carrying `ModelSettings['max_retries']` when it's set."""
-     if model_settings.get('max_retries') is None or not isinstance(client, AsyncAnthropicBedrock):
-         return with_max_retries(client, model_settings)
--    # `AsyncAnthropicBedrock.with_options()` doesn't copy `aws_profile`, so its copy would sign requests with
--    # the default AWS credential chain instead of the profile the client was built with.
-+    copy = with_max_retries(client, model_settings)
-+    if copy.aws_profile == client.aws_profile:
-+        return copy
-+    # Below anthropic 2.6, `AsyncAnthropicBedrock.with_options()` doesn't copy `aws_profile`, so its copy would sign
-+    # requests with the default AWS credential chain instead of the profile the client was built with. From 2.6 it
-+    # copies the profile itself, and raises a `TypeError` if `_extra_kwargs` passes it again.
-     return with_max_retries(client, model_settings, carry_over={'aws_profile': client.aws_profile})
- 
- 
 diff --git a/pydantic_ai_slim/pydantic_ai/providers/anthropic.py b/pydantic_ai_slim/pydantic_ai/providers/anthropic.py
-index ab72d7d..5f9f077 100644
+index c6ebb4b..7be67c3 100644
 --- a/pydantic_ai_slim/pydantic_ai/providers/anthropic.py
 +++ b/pydantic_ai_slim/pydantic_ai/providers/anthropic.py
 @@ -2,10 +2,13 @@ from __future__ import annotations as _annotations
@@ -35,7 +16,7 @@ index ab72d7d..5f9f077 100644
  from pydantic_ai import ModelProfile
  from pydantic_ai._http import AsyncHTTPClient, create_async_httpx2_client
  from pydantic_ai.profiles import merge_profile
-@@ -283,7 +286,9 @@ class AnthropicJsonSchemaTransformer(JsonSchemaTransformer):
+@@ -303,7 +306,9 @@ class AnthropicJsonSchemaTransformer(JsonSchemaTransformer):
          if self.strict is True:
              from anthropic import transform_schema
  
@@ -46,7 +27,7 @@ index ab72d7d..5f9f077 100644
          else:
              return schema
  
-@@ -312,6 +317,60 @@ class AnthropicJsonSchemaTransformer(JsonSchemaTransformer):
+@@ -332,6 +337,60 @@ class AnthropicJsonSchemaTransformer(JsonSchemaTransformer):
          return schema
  
  
@@ -108,10 +89,10 @@ index ab72d7d..5f9f077 100644
      """Rewrite a scalar `const` as a typed one-value `enum`, which Anthropic's `transform_schema()` keeps.
  
 diff --git a/tests/models/test_anthropic.py b/tests/models/test_anthropic.py
-index 71aacb7..f6b29d3 100644
+index 5f1571b..1dd2114 100644
 --- a/tests/models/test_anthropic.py
 +++ b/tests/models/test_anthropic.py
-@@ -4277,8 +4277,10 @@ async def test_stream_transport_error_mid_stream(allow_model_requests: None) ->
+@@ -4459,8 +4459,10 @@ async def test_stream_transport_error_mid_stream(allow_model_requests: None) ->
  
      assert type(exc_info.value) is ModelConnectionError
      assert exc_info.value.phase == 'read'
@@ -124,3 +105,31 @@ index 71aacb7..f6b29d3 100644
  
  
  async def test_count_tokens_connection_error(allow_model_requests: None) -> None:
+diff --git a/tests/profiles/test_anthropic.py b/tests/profiles/test_anthropic.py
+index 2d851a5..644c7b2 100644
+--- a/tests/profiles/test_anthropic.py
++++ b/tests/profiles/test_anthropic.py
+@@ -18,11 +18,9 @@ from __future__ import annotations as _annotations
+ 
+ import warnings
+ from enum import Enum, IntEnum
+-from importlib.metadata import version
+ from typing import Annotated, Any, Literal
+ 
+ import pytest
+-from packaging.version import Version
+ from pydantic import BaseModel, Field
+ 
+ from pydantic_ai import BoolCriteria, Choices, UseEnumMemberDocstrings
+@@ -168,9 +166,8 @@ class Weight(UseEnumMemberDocstrings, Enum):
+ 
+ 
+ def _enum_schema(type_: str, value: str | int | float, *, description: str | None = None) -> dict[str, Any]:
+-    """Expected literal constraint: SDK 2.7.0 drops the redundant type beside an enum."""
+-    schema: dict[str, Any] = {'type': type_} if Version(version('anthropic')) < Version('2.7.0') else {}
+-    schema['enum'] = [value]
++    """Expected literal constraint from `AnthropicJsonSchemaTransformer`: keeps `type` beside `enum` on 1.x and 2.x."""
++    schema: dict[str, Any] = {'type': type_, 'enum': [value]}
+     if description is not None:
+         schema['description'] = description
+     return schema

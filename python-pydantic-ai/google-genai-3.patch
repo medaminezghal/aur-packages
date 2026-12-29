@@ -1,8 +1,8 @@
 diff --git a/pydantic_ai_slim/pydantic_ai/models/_google_batch.py b/pydantic_ai_slim/pydantic_ai/models/_google_batch.py
-index c329658..effd147 100644
+index 9d77f54..dc37395 100644
 --- a/pydantic_ai_slim/pydantic_ai/models/_google_batch.py
 +++ b/pydantic_ai_slim/pydantic_ai/models/_google_batch.py
-@@ -281,8 +281,19 @@ async def batch_cancel(model: GoogleModel, batch: Batch) -> Batch:
+@@ -286,8 +286,19 @@ async def batch_cancel(model: GoogleModel, batch: Batch) -> Batch:
  def batch_decode(model: GoogleModel, result: BatchResult, request: BatchRequest) -> ModelResponse:
      if result.status == 'succeeded':
          assert result.body is not None
@@ -24,7 +24,7 @@ index c329658..effd147 100644
          _, model_request_parameters = prepare_decode(model, request)
          model_response = model._process_response(response, model_request_parameters)  # pyright: ignore[reportPrivateUsage]
 diff --git a/pydantic_ai_slim/pydantic_ai/providers/google.py b/pydantic_ai_slim/pydantic_ai/providers/google.py
-index 5dff8f4..0f3fc82 100644
+index 666cbde..40685b1 100644
 --- a/pydantic_ai_slim/pydantic_ai/providers/google.py
 +++ b/pydantic_ai_slim/pydantic_ai/providers/google.py
 @@ -89,6 +89,7 @@ class BaseGoogleProvider(Provider[Client], ABC):
@@ -40,7 +40,7 @@ index 5dff8f4..0f3fc82 100644
          return HttpOptions(
              base_url=base_url,
 +            api_version=api_version,
-             headers={'User-Agent': get_user_agent()},
+             headers={'user-agent': get_user_agent()},
              httpx_async_client=http_client,
              timeout=timeout_ms,
 @@ -193,7 +195,14 @@ class GoogleProvider(BaseGoogleProvider):
@@ -59,11 +59,33 @@ index 5dff8f4..0f3fc82 100644
          self._client = Client(vertexai=False, api_key=api_key, http_options=http_options)
  
      def _client_for_api_version(self, api_version: str) -> Client:
+diff --git a/tests/providers/test_google.py b/tests/providers/test_google.py
+index aa521e8..7a7ea17 100644
+--- a/tests/providers/test_google.py
++++ b/tests/providers/test_google.py
+@@ -293,7 +293,7 @@ async def test_google_extra_headers_user_agent_replaces_ours(
+     'client_header,expected',
+     [
+         ('user-agent', ['google-genai per-request-app']),
+-        ('User-Agent', ['per-request-app', 'google-genai per-request-app']),
++        ('User-Agent', ['google-genai per-request-app']),
+     ],
+ )
+ async def test_google_extra_headers_user_agent_replaces_user_built_client_user_agent(
 diff --git a/tests/realtime/test_google.py b/tests/realtime/test_google.py
-index ad30504..5998c23 100644
+index 79789a7..2a95725 100644
 --- a/tests/realtime/test_google.py
 +++ b/tests/realtime/test_google.py
-@@ -4334,6 +4334,7 @@ async def test_proactive_audio_uses_a_caller_client_already_on_v1alpha(monkeypat
+@@ -836,7 +836,7 @@ async def test_connect_sends_one_user_agent_for_a_user_built_client(monkeypatch:
+     client = Client(api_key='test-key', http_options=genai_types.HttpOptions(headers={'User-Agent': 'my-app'}))
+     headers = client._api_client._http_options.headers  # pyright: ignore[reportPrivateUsage]
+     assert headers is not None
+-    assert [key for key in headers if key.lower() == 'user-agent'] == ['User-Agent', 'user-agent']
++    assert [key for key in headers if key.lower() == 'user-agent'] == ['user-agent']
+     original_headers = headers.copy()
+     handshake_headers: list[dict[str, str]] = []
+ 
+@@ -4434,6 +4434,7 @@ async def test_proactive_audio_uses_a_caller_client_already_on_v1alpha(monkeypat
  
  async def test_proactive_audio_on_a_caller_client_says_how_to_fix_it(monkeypatch: pytest.MonkeyPatch) -> None:
      """A client the caller built can't be rebuilt on `v1alpha`, so the session is refused before dialing."""
@@ -71,7 +93,7 @@ index ad30504..5998c23 100644
      client = Client(api_key='k')
      model = GoogleRealtimeModel('gemini-2.5-flash-native-audio-latest', provider=GoogleProvider(client=client))
      captured = _proactive_capture(monkeypatch)
-@@ -4342,7 +4343,9 @@ async def test_proactive_audio_on_a_caller_client_says_how_to_fix_it(monkeypatch
+@@ -4442,7 +4443,9 @@ async def test_proactive_audio_on_a_caller_client_says_how_to_fix_it(monkeypatch
              pass  # pragma: no cover
  
      message = str(exc_info.value)
@@ -82,3 +104,37 @@ index ad30504..5998c23 100644
      assert "types.HttpOptions(api_version='v1alpha')" in message
      assert captured == {}
  
+diff --git a/tests/test_images.py b/tests/test_images.py
+index 3e96990..50fb93f 100644
+--- a/tests/test_images.py
++++ b/tests/test_images.py
+@@ -1140,7 +1140,7 @@ async def test_google_image_generation_extra_headers_user_agent_replaces_ours(
+     'client_header,expected',
+     [
+         ('user-agent', ['google-genai per-request-app']),
+-        ('User-Agent', ['per-request-app', 'google-genai per-request-app']),
++        ('User-Agent', ['google-genai per-request-app']),
+     ],
+ )
+ async def test_google_image_generation_extra_headers_user_agent_replaces_user_built_client_user_agent(
+diff --git a/tests/test_thinking_wire_contract.py b/tests/test_thinking_wire_contract.py
+index 8e6cd42..7773615 100644
+--- a/tests/test_thinking_wire_contract.py
++++ b/tests/test_thinking_wire_contract.py
+@@ -325,8 +325,6 @@ CASES = [
+         model_name='gemini-4-hydrogen',
+         thinking='xhigh',
+         present={'generationConfig.thinkingConfig.thinking_level': 'XHIGH'},
+-        # `google-genai`'s `ThinkingLevel` enum doesn't list `XHIGH` yet; it warns and sends the value.
+-        expect_warning='XHIGH is not a valid ThinkingLevel',
+         match_body=True,
+     ),
+     WireCase(
+@@ -335,7 +333,6 @@ CASES = [
+         model_name='gemini-4-neon',
+         thinking='xhigh',
+         present={'generationConfig.thinkingConfig.thinking_level': 'XHIGH'},
+-        expect_warning='XHIGH is not a valid ThinkingLevel',
+         match_body=True,
+     ),
+     # Gemma 4 on the Gemini API takes only `MINIMAL` and `HIGH`, and 400s on any `thinking_budget` or other level.

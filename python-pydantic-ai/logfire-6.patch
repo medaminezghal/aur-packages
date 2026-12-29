@@ -17,7 +17,7 @@ index ef11a11..bd56237 100644
  
      config = OnlineEvalConfig(include_baggage=False)
 diff --git a/tests/evals/test_otel_emit.py b/tests/evals/test_otel_emit.py
-index d6c2002..e67df9b 100644
+index d61f288..81967c3 100644
 --- a/tests/evals/test_otel_emit.py
 +++ b/tests/evals/test_otel_emit.py
 @@ -420,8 +420,12 @@ def test_baggage_cannot_set_logfire_scorer_attrs(capfire: CaptureLogfire):

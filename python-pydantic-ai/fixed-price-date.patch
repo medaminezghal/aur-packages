@@ -1,9 +1,9 @@
 diff --git a/tests/conftest.py b/tests/conftest.py
-index ffaa339..e77e4d2 100644
+index e21f694..cef9608 100644
 --- a/tests/conftest.py
 +++ b/tests/conftest.py
-@@ -14,7 +14,7 @@ import warnings
- from collections.abc import AsyncIterator, Callable, Generator, Iterator, Sequence
+@@ -13,7 +13,7 @@ import warnings
+ from collections.abc import AsyncIterator, Callable, Coroutine, Generator, Iterator, Sequence
  from contextlib import contextmanager, suppress
  from dataclasses import dataclass, field
 -from datetime import datetime
@@ -19,11 +19,11 @@ index ffaa339..e77e4d2 100644
  from pydantic import JsonValue, TypeAdapter
  from pytest_mock import MockerFixture
  
-@@ -849,6 +850,24 @@ def no_leaked_tasks(loop: asyncio.AbstractEventLoop | None = None) -> Generator[
-         gc.unfreeze()
+@@ -1031,6 +1032,24 @@ async def assert_cancellation_leaks_no_tasks(
+     pytest.fail(f'run never completed within {max_ticks} ticks')  # pragma: no cover
  
  
-+PRICES_AS_OF = datetime(2026, 11, 3, tzinfo=timezone.utc)
++PRICES_AS_OF = datetime(2026, 11, 19, tzinfo=timezone.utc)
 +"""The latest date tests price a request at, so a price change genai-prices schedules can't break them."""
 +
 +
