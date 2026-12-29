@@ -294,6 +294,7 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         'outdated-tests.patch'
         'opentelemetry-sdk-1.46.patch'
         'environment-tests.patch'
+        'room-io-closed-output.patch'
         "$_name2-$_name2ver.tar.gz::https://github.com/livekit/$_name2/archive/refs/tags/v$_name2ver.tar.gz")
 source_x86_64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-x86_64-unknown-linux-gnu.zip")
 source_aarch64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-aarch64-unknown-linux-gnu.zip")
@@ -308,6 +309,7 @@ sha256sums=('968e22cf8da5faebecec7d1eae02fbfed29e9fc194a607b0d52343fe278f1499'
             '9228df5e8535325e1cd94f77fd1daf86f480b0b225626ef8fcb8b5f9e3edf4b7'
             '60a3afaa1230c21f6dcdcc0710e629d1c718b8d3af7d24c8cbe09bceae252d4a'
             'f417a56fcb02f7866f1c5210a85334d229b78d40c57d26d05ce9ab49d4770f37'
+            'c2d98b1aeccf32165d511bf286fb7882647ebf3a3df637244dfad6b8cbff2957'
             '3941b9c346fd7f3174c3f264d1800882d946f22f52e80cf46df0f8faaff1642a')
 sha256sums_x86_64=('ffdfdcd13ca11fd6d6986e024b8627b0ca504e45abc4cac5e1fc590d112280a1')
 sha256sums_aarch64=('ee5561c2f3ca924cbe460034c50a2b9700e5b0af14191cec492021f71afb87e0')
@@ -330,6 +332,8 @@ prepare(){
   patch -Np1 -i ../opentelemetry-sdk-1.46.patch
   # Give the nabrah STT test fixture an event loop, which Python 3.14 no longer creates implicitly, and check only the agents' errors in the background audio test, since libwebrtc logs one when the build machine has no GPU
   patch -Np1 -i ../environment-tests.patch
+  # Don't clear the queue of a RoomIO audio output's source once it is closed, which fails and leaves the interrupted playout unfinished
+  patch -Np1 -i ../room-io-closed-output.patch
   # Read FieldDescriptor.is_repeated lazily, since protobuf 7 removed FieldDescriptor.label
   sed -i 's/return bool(getattr(fd, "is_repeated", fd.label == fd.LABEL_REPEATED))/return bool(fd.is_repeated if hasattr(fd, "is_repeated") else fd.label == fd.LABEL_REPEATED)/' tests/test_chat_item_proto_coverage.py
   # google-genai 3 removed AsyncClient.__del__
