@@ -45,6 +45,7 @@ checkdepends=('python-ftfy'
               'python-accelerate'
               'tensorboard'
               'python-pytorch'
+              'python-gguf'
               'python-fastapi'
               'ruff')
 optdepends=('python-accelerate: training'
