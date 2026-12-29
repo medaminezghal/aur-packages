@@ -149,6 +149,7 @@ depends=('python'
          'python-google-genai'
          'python-langchain-core'
          'python-langgraph'
+         'python-langsmith'
          'python-dotenv'
          'python-mistralai'
          'python-nltk'
@@ -204,7 +205,7 @@ hume=('python-aiohttp' 'python-livekit-agents')
 inworld=('python-livekit-agents')
 kalpa=('python-livekit-agents')
 keyframe=('python-livekit-agents')
-langchain=('python-livekit-agents' 'python-langchain-core' 'python-langgraph')
+langchain=('python-livekit-agents' 'python-langchain-core' 'python-langgraph' 'python-langsmith')
 lemonslice=('python-livekit-agents' 'python-pillow')
 liveavatar=('python-livekit-agents')
 lmnt=('python-livekit-agents')
@@ -252,7 +253,7 @@ typesafe=('python-livekit-agents')
 ultravox=('python-livekit-agents' 'python-numpy')
 upliftai=('python-livekit-agents' 'python-numpy' 'python-socketio' 'python-aiohttp')
 vakyam=('python-livekit-agents' 'python-numpy' 'python-websockets')
-vlmrun=('python-livekit-agents' 'python-pillow' 'python-livekit-plugins-openai' 'python-openai' 'python-httpx2')
+vlmrun=('python-livekit-agents' 'python-pillow' 'python-livekit-plugins-openai')
 xai=('python-livekit-agents' 'python-livekit-plugins-openai' 'python-httpx2')
 zoom_ai=('python-livekit-agents')
 makedepends=('python-hatchling'
