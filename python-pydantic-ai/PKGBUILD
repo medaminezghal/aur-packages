@@ -84,24 +84,26 @@ checkdepends=('python-anyio'
 source=("$_name0-$pkgver.tar.gz::$_repo/archive/refs/tags/v$pkgver.tar.gz"
         'mcp-v2-test-server.patch'
         'google-genai-3.patch'
-        'fixed-price-date.patch')
+        'fixed-price-date.patch'
+        'logfire-6.patch'
+        'anthropic-2.patch')
 sha256sums=('0283a0a2cf74022daeca8cf8dc4ef85bf53806b5be2739e6d9990b79a97649de'
             '530697bdaea5cb65201cba2a77a4acf671d25ed7979ffc8b4e0b8bde3fb00837'
             'ea8e7c5c367f5c008c96248eead8435971dfe14959b6bf869c94879e70fbdcb2'
-            '94e94ea7eb9a6f8a28401d0bee11a75ab854b8fd7fdddde0d072e7f338037208')
+            '94e94ea7eb9a6f8a28401d0bee11a75ab854b8fd7fdddde0d072e7f338037208'
+            '64e2d558c5e513f17e0720f1f8d4d7d6701f909c406f3dab15b0774a2e4437ae'
+            '8be967fcc81ba431dede21bc53e3e4172b8faf5c5f90ef5a85a917f719e87e38')
 
 prepare() {
   cd "$_name0-$pkgver"
   # Remove the devtools import: python-devtools is not a checkdepends and test_examples.py is skipped without pydantic_ai_examples
   sed -i '/^from devtools import debug$/d' tests/test_examples.py
-  # Map the Qwen VL models to ovhcloud instead of nebius in the HF provider fixture, as huggingface-hub >= 1.25 dropped the nebius provider
-  sed -i "s/('nebius', 'Qwen/('ovhcloud', 'Qwen/" tests/conftest.py
+  # Create the missing provider keys in the HF provider fixture, as huggingface-hub 2.8 dropped the conversational providers from its mapping
+  sed -i 's/HARDCODED_MODEL_INFERENCE_MAPPING\[provider\]\[model_id\]/HARDCODED_MODEL_INFERENCE_MAPPING.setdefault(provider, {})[model_id]/' tests/conftest.py
   # Allow huggingface-hub's one-time package version lookup (importlib.metadata) in the event loop, as huggingface-hub 2 does it while building request headers
   sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'huggingface_hub\/utils\/_runtime.py', '_get_version'),\n    ('io.TextIOWrapper.read', 'huggingface_hub\/utils\/_runtime.py', '_get_version')," tests/conftest.py
-  # Replay the nebius image tests through ovhcloud (same plain conversational task), with ovhcloud's genai-prices cost
-  sed -i "s/provider_name='nebius', api_key=huggingface_api_key/provider_name='ovhcloud', api_key=huggingface_api_key/;s|router.huggingface.co/nebius'|router.huggingface.co/ovhcloud'|;s/cost=Decimal('0.00008750')/cost=Decimal('0.00029896')/" tests/models/test_huggingface.py
-  # Point the two image cassettes at the ovhcloud route to match
-  sed -i 's|router.huggingface.co/nebius/|router.huggingface.co/ovhcloud/|' tests/models/cassettes/test_huggingface/test_image_url_input.yaml tests/models/cassettes/test_huggingface/test_image_as_binary_content_input.yaml
+  # Replay the Hugging Face cassettes through the /v1 router with model:provider names, as huggingface-hub 2.8 sends every conversational provider there
+  grep -rl --include='*.yaml' 'uri: https://router.huggingface.co/' tests | xargs sed -i -E '/uri: https:\/\/router.huggingface.co\/[a-z]+\/.*chat\/completions/s|co/.*|co/v1/chat/completions|'
   # Raise an httpx2 timeout in the mock transport, as huggingface-hub 2 only converts httpx2.TimeoutException to InferenceTimeoutError
   sed -i "s/^import httpx$/import httpx\nimport httpx2/;s/^    raise TimeoutError$/    raise httpx2.TimeoutException('timed out')/" tests/models/test_huggingface.py
   # Port the stdio test MCP server to mcp 2 (FastMCP was renamed MCPServer and the low-level handlers are registered with add_request_handler)
@@ -128,6 +130,25 @@ prepare() {
   patch -Np1 -i ../google-genai-3.patch
   # Price the tests at the release date (backport of upstream's #15474), as genai-prices schedules price changes by date
   patch -Np1 -i ../fixed-price-date.patch
+  # Turn off logfire 6's own baggage attributes on log records in the two include_baggage=False tests
+  patch -Np1 -i ../logfire-6.patch
+  # Import the public opentelemetry.logs module, as opentelemetry-api 1.46 deprecated opentelemetry._logs
+  sed -i 's/from opentelemetry\._logs import/from opentelemetry.logs import/' pydantic_evals/pydantic_evals/_otel_emit.py tests/evals/test_otel_emit.py
+  # Follow anthropic 2's move of the Bedrock and AWS clients in the BlockBuster exemptions
+  sed -i "s/'anthropic\/lib\/\(bedrock\|aws\)\//'anthropic\/_cloud_clients\/\1\//" tests/conftest.py
+  # Ignore anthropic 2's deprecation warning for claude-opus-4-5 too, as the recordings use it
+  sed -i "s/The model 'claude-sonnet-4-5(-20250929)?' is deprecated/The model 'claude-(sonnet-4-5(-20250929)?|opus-4-5(-20251101)?)' is deprecated/" pyproject.toml
+  # Support anthropic 2.6 (backport of upstream's #12707 and #18885): max_retries raised a TypeError on Bedrock clients and strict schemas lost the type of enums
+  patch -Np1 -i ../anthropic-2.patch
+  # Accept the prompt arguments without the generated description fastmcp 4.2 no longer adds
+  sed -i "/async def test_list_prompts_returns_pai_types/,/async def /{/# FastMCP generates this text/d;/# that the argument's JSON schema/d;/description=IsStr(regex=r'\.\*\\\\{\"type\":\"string\"/d}" tests/test_mcp.py
+  # Expect no message-batches beta header, as anthropic 2 stopped sending it
+  sed -i "s/'message-batches-2024-09-24'/None/;s/,message-batches-2024-09-24'/'/" tests/models/test_anthropic_batch.py tests/models/test_anthropic_batch_vcr.py
+  # Use an HTTPS gateway URL (as upstream does later), as botocore 1.44 refuses to send a Bearer token over HTTP
+  sed -i "/^async def test_gateway_provider_with_bedrock/,/^async def test_model_provider_argument/s|http://localhost:8787|https://localhost:8787|" tests/providers/test_gateway.py
+  sed -i 's|uri: http://localhost:8787|uri: https://localhost:8787|' tests/providers/cassettes/test_gateway/test_gateway_provider_with_bedrock.yaml
+  # Expect a status description on the tool spans too, as logfire 6 sets it when an exception is recorded
+  sed -i "s/^        (IsStr(regex=r'\\\\w+: \[\\\\s\\\\S\]+') if include_content else None) if name.startswith('invoke_agent') else None$/        IsStr(regex=r'\\\\w+: [\\\\s\\\\S]+') if include_content else None/" tests/test_logfire.py
 }
 
 build() {
