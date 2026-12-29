@@ -65,6 +65,8 @@ prepare() {
   patch -Np1 -i ../frod-checkpoint-basis.patch
   # the tests repeat the same Hugging Face lookups and fail at its limit of 500 anonymous API calls per 5 minutes: remember them, and wait when it is reached
   patch -Np1 -i ../cache-hub-metadata.patch
+  # bfloat16 results differ slightly between CPUs with and without AVX-512: use the tolerance of upstream's later fix (#4020)
+  sed -i 's/atol, rtol = 1e-3, 1e-2/atol, rtol = 1e-2, 1e-2/' tests/regression/test_state_dict.py
 }
 
 build() {
