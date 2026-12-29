@@ -45,6 +45,7 @@ checkdepends=('python-ftfy'
               'python-accelerate'
               'tensorboard'
               'python-pytorch'
+              'python-fastapi'
               'ruff')
 optdepends=('python-accelerate: training'
             'python-datasets: training'
@@ -62,6 +63,9 @@ optdepends=('python-accelerate: training'
 
             'python-gguf: gguf'
             'python-accelerate: gguf'
+
+            'python-comfy-kitchen: comfy'
+            'python-accelerate: comfy'
 
             'python-optimum-quanto: optimum_quanto'
             'python-accelerate: optimum_quanto'
@@ -83,7 +87,13 @@ optdepends=('python-accelerate: training'
 
             'python-sdnq: sdnq'
 
-            'python-flashpack: flashpack')
+            'python-entropack: entropack'
+            'python-accelerate: entropack'
+
+            'python-flashpack: flashpack'
+
+            'python-fastapi: serve'
+            'uvicorn: serve')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "flex-attention-cpu.patch"
         "cache-hub-metadata.patch")
