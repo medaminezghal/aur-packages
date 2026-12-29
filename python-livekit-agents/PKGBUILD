@@ -2,12 +2,13 @@
 
 _name0=livekit-agents
 _name1=livekit-plugins
-_plugins=(aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia openai perplexity phonic plivo polyai protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
+_plugins=(openai aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia perplexity phonic plivo polyai protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
 pkgbase=python-$_name0
 pkgname=(python-$_name0 ${_plugins[@]/#/python-$_name1-})
 pkgver=1.9.7
 pkgrel=1
-_plugins_pkgdesc=('Agent Framework plugin for AirCaps AI speech-to-text.'
+_plugins_pkgdesc=('Agent Framework plugin for services from OpenAI.'
+                  'Agent Framework plugin for AirCaps AI speech-to-text.'
                   'Agent Framework plugin for anam.'
                   'Agent Framework plugin for services from Anthropic.'
                   'Agent Framework plugin for AssemblyAI.'
@@ -60,7 +61,6 @@ _plugins_pkgdesc=('Agent Framework plugin for AirCaps AI speech-to-text.'
                   'Neuphonic inference plugin for LiveKit Agents.'
                   'Agent Framework plugin for NLTK-based text processing.'
                   'LiveKit Agents Plugin for services from nvidia.'
-                  'Agent Framework plugin for services from OpenAI.'
                   'Perplexity LLM plugin for LiveKit Agents.'
                   'Agent Framework plugin for services from Phonic.'
                   'LiveKit Agents Plugin for Plivo.'
