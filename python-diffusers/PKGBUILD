@@ -6,8 +6,8 @@
 
 _name=diffusers
 pkgname=python-$_name
-pkgver=0.43.0
-pkgrel=2
+pkgver=0.44.0
+pkgrel=1
 pkgdesc='Pretrained diffusion models for image and audio generation in PyTorch'
 arch=('any')
 url="https://github.com/huggingface/$_name"
@@ -87,7 +87,7 @@ optdepends=('python-accelerate: training'
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "flex-attention-cpu.patch"
         "cache-hub-metadata.patch")
-sha256sums=('2495f24d19c2d06944eb238738deb1bd57d7be53caf3679d001ea053b13f43af'
+sha256sums=('8094ae9e763e086b0a2fe7f5a82b019001aec988868fbc11973484bcc1666437'
             'cee55f0eb0b1440433547cbadeea0480c3997d16434c9ccae6e62828e96bc030'
             '910cc1a47b424a041ff56a783f395c79ec8c3cb4916ecd5350573c1453c87257')
 
