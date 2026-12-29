@@ -2,10 +2,10 @@
 
 _name0=livekit-agents
 _name1=livekit-plugins
-_plugins=(aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia openai perplexity phonic plivo protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
+_plugins=(aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia openai perplexity phonic plivo polyai protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
 pkgbase=python-$_name0
 pkgname=(python-$_name0 ${_plugins[@]/#/python-$_name1-})
-pkgver=1.9.4
+pkgver=1.9.7
 pkgrel=1
 _plugins_pkgdesc=('Agent Framework plugin for AirCaps AI speech-to-text.'
                   'Agent Framework plugin for anam.'
@@ -50,7 +50,7 @@ _plugins_pkgdesc=('Agent Framework plugin for AirCaps AI speech-to-text.'
                   'Agent Framework plugin for LiveAvatar.'
                   'LMNT TTS plugin for LiveKit agents.'
                   'Lokutor speech-to-text and text-to-speech plugin for LiveKit agents.'
-                  'Meta Muse Voice Transcribe plugin for LiveKit Agents.'
+                  'Meta Muse Voice Transcribe and Muse Realtime Voice plugin for LiveKit Agents.'
                   'Microsoft AI speech-to-text, text-to-speech, and decision plugin for LiveKit Agents.'
                   'Minimal plugin template for LiveKit Agents.'
                   'LiveKit Agents Plugin for services from AWS.'
@@ -64,6 +64,7 @@ _plugins_pkgdesc=('Agent Framework plugin for AirCaps AI speech-to-text.'
                   'Perplexity LLM plugin for LiveKit Agents.'
                   'Agent Framework plugin for services from Phonic.'
                   'LiveKit Agents Plugin for Plivo.'
+                  'Agent Framework plugin for PolyAI Dialog-RSN-1 (realtime model).'
                   'Agent Framework plugin for Protoface avatar.'
                   'LiveKit Agents Plugin for Resemble AI.'
                   'Agent Framework plugin for Reson8 speech-to-text with server-side turn detection.'
@@ -92,7 +93,7 @@ _plugins_pkgdesc=('Agent Framework plugin for AirCaps AI speech-to-text.'
                   'Agent Framework plugin for services from Ultravox.'
                   'Agent Framework plugin for speech synthesis with the Uplift AI.'
                   'LiveKit Agents plugin for Vakyam AI TTS (Raaga 1) — Indian-language text-to-speech.'
-                  'Agent Framework plugin for VLM Run vision models (chat completions and System One decisions).'
+                  'Agent Framework plugin for VLM Run realtime vision models and System One decisions.'
                   'Agent Framework plugin for xAI.'
                   'Agent Framework plugin for Zoom Voice Agent (speech-to-speech), Zoom Scribe (speech-to-text), Zoom TTS (text-to-speech) and Zoom Decisions.')
 arch=('x86_64' 'aarch64')
@@ -222,6 +223,7 @@ openai=('python-livekit-agents' 'python-numpy' 'python-pillow' 'python-openai' '
 perplexity=('python-livekit-agents' 'python-livekit-plugins-openai' 'python-httpx2')
 phonic=('python-livekit-agents' 'python-websockets' 'python-aiohttp' 'python-phonic')
 plivo=('python-livekit-agents')
+polyai=('python-livekit-agents' 'python-numpy' 'python-livekit-plugins-openai')
 protoface=('python-livekit-agents')
 resemble=('python-livekit-agents')
 reson8=('python-livekit-agents')
@@ -293,7 +295,7 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         "$_name2-$_name2ver.tar.gz::https://github.com/livekit/$_name2/archive/refs/tags/v$_name2ver.tar.gz")
 source_x86_64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-x86_64-unknown-linux-gnu.zip")
 source_aarch64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-aarch64-unknown-linux-gnu.zip")
-sha256sums=('d422889d92fa5f2d9f463ddaeee8ae34ac51b7cf5bba488486fe416e479d921f'
+sha256sums=('968e22cf8da5faebecec7d1eae02fbfed29e9fc194a607b0d52343fe278f1499'
             '1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3'
             'a420326dbf4f37675bf14ae260fff776aee428ced887fc97e0936c36b96589f6'
             '7a2eb5667dc35714b4cb70324d3722f89580885ee5e51be5f2c793e7893d9a24'
@@ -470,6 +472,7 @@ package_python-livekit-agents() {
               'python-livekit-plugins-perplexity: perplexity'
               'python-livekit-plugins-phonic: phonic'
               'python-livekit-plugins-plivo: plivo'
+              'python-livekit-plugins-polyai: polyai'
               'python-livekit-plugins-protoface: protoface'
               'python-livekit-plugins-resemble: resemble'
               'python-livekit-plugins-reson8: reson8'
