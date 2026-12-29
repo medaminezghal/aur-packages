@@ -276,6 +276,7 @@ checkdepends=('python-rimelabs-sdk'
               'python-beautifulsoup4'
               'python-markdownify'
               'python-azure-ai-voicelive'
+              'python-azure-identity'
               'python-sphn')
 _name2=plugins-ai-coustics-python
 _name2ver=0.3.6
