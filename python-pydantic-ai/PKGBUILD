@@ -1,0 +1,467 @@
+# Maintainer: Mohamed Amine Zghal (medaminezghal) <medaminezghal at outlook dot com>
+
+_name4=graph
+_name3=slim
+_name2=evals
+_name1=clai
+_name0=pydantic-ai
+pkgbase=python-$_name0
+pkgname=(python-${_name0//-ai/}-$_name4 python-$_name0-$_name3 python-${_name0//-ai/}-$_name2 python-$_name0 python-$_name1)
+pkgver=2.65.0
+pkgrel=1
+arch=('any')
+_repo='https://github.com/pydantic/pydantic-ai'
+license=('MIT')
+depends=('python')
+makedepends=('python-hatchling'
+             'python-uv-dynamic-versioning'
+             'python-build'
+             'python-installer')
+checkdepends=('python-anyio'
+              'python-trio'
+              'python-httpx'
+              'python-coverage'
+              'python-dirty-equals'
+              'python-exa-py'
+              'python-tavily-python'
+              'python-markdownify'
+              'python-inline-snapshot'
+              'python-pytest'
+              'python-pytest-codspeed'
+              'python-pytest-examples'
+              'python-pytest-mock'
+              'python-pytest-xdist'
+              'python-genai-prices'
+              'python-brotli'
+              'python-opentelemetry-instrumentation-logging'
+              'python-fastmcp'
+              'python-mcp-types'
+              'python-blockbuster'
+              'python-redis'
+              'python-cassetter'
+              'python-hypothesis'
+              'python-logfire-api'
+              'python-pydantic'
+              'python-typing-inspection'
+              'python-griffelib'
+              'python-httpx2'
+              'python-opentelemetry-api'
+              'python-rich'
+              'python-pyyaml'
+              'python-logfire'
+              'python-opentelemetry-instrumentation-httpx'
+              'python-openai'
+              'python-tiktoken'
+              'python-cohere'
+              'python-google-genai'
+              'python-anthropic'
+              'python-groq'
+              'python-mistralai'
+              'python-boto3'
+              'python-botocore'
+              'python-huggingface-hub'
+              'python-sentence-transformers'
+              'python-ddgs'
+              'python-prompt_toolkit'
+              'python-argcomplete'
+              'python-pyperclip'
+              'python-websockets'
+              'python-fastmcp-slim'
+              'python-authlib'
+              'python-mcp'
+              'python-py-key-value-aio'
+              'python-aiofile'
+              'python-cachetools'
+              'python-starlette'
+              'python-fastmcp-tasks'
+              'python-ag-ui-protocol'
+              'uvicorn'
+              'python-tenacity'
+              'python-pydantic-handlebars'
+              'ruff'
+              'git'
+              'procps-ng')
+source=("$_name0-$pkgver.tar.gz::$_repo/archive/refs/tags/v$pkgver.tar.gz"
+        'mcp-v2-test-server.patch'
+        'google-genai-3.patch'
+        'fixed-price-date.patch'
+        'logfire-6.patch'
+        'anthropic-2.patch')
+sha256sums=('0283a0a2cf74022daeca8cf8dc4ef85bf53806b5be2739e6d9990b79a97649de'
+            '530697bdaea5cb65201cba2a77a4acf671d25ed7979ffc8b4e0b8bde3fb00837'
+            'ea8e7c5c367f5c008c96248eead8435971dfe14959b6bf869c94879e70fbdcb2'
+            '94e94ea7eb9a6f8a28401d0bee11a75ab854b8fd7fdddde0d072e7f338037208'
+            '64e2d558c5e513f17e0720f1f8d4d7d6701f909c406f3dab15b0774a2e4437ae'
+            '8be967fcc81ba431dede21bc53e3e4172b8faf5c5f90ef5a85a917f719e87e38')
+
+prepare() {
+  cd "$_name0-$pkgver"
+  # Remove the devtools import: python-devtools is not a checkdepends and test_examples.py is skipped without pydantic_ai_examples
+  sed -i '/^from devtools import debug$/d' tests/test_examples.py
+  # Create the missing provider keys in the HF provider fixture, as huggingface-hub 2.8 dropped the conversational providers from its mapping
+  sed -i 's/HARDCODED_MODEL_INFERENCE_MAPPING\[provider\]\[model_id\]/HARDCODED_MODEL_INFERENCE_MAPPING.setdefault(provider, {})[model_id]/' tests/conftest.py
+  # Allow huggingface-hub's one-time package version lookup (importlib.metadata) in the event loop, as huggingface-hub 2 does it while building request headers
+  sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'huggingface_hub\/utils\/_runtime.py', '_get_version'),\n    ('io.TextIOWrapper.read', 'huggingface_hub\/utils\/_runtime.py', '_get_version')," tests/conftest.py
+  # Replay the Hugging Face cassettes through the /v1 router with model:provider names, as huggingface-hub 2.8 sends every conversational provider there
+  grep -rl --include='*.yaml' 'uri: https://router.huggingface.co/' tests | xargs sed -i -E '/uri: https:\/\/router.huggingface.co\/[a-z]+\/.*chat\/completions/s|co/.*|co/v1/chat/completions|'
+  # Raise an httpx2 timeout in the mock transport, as huggingface-hub 2 only converts httpx2.TimeoutException to InferenceTimeoutError
+  sed -i "s/^import httpx$/import httpx\nimport httpx2/;s/^    raise TimeoutError$/    raise httpx2.TimeoutException('timed out')/" tests/models/test_huggingface.py
+  # Port the stdio test MCP server to mcp 2 (FastMCP was renamed MCPServer and the low-level handlers are registered with add_request_handler)
+  patch -Np1 -i ../mcp-v2-test-server.patch
+  # Allow pydantic-ai's mcp version lookup (importlib.metadata) in the event loop, as only the mcp 2 code path calls it during a run
+  sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2'),\n    ('os.listdir', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2'),\n    ('io.TextIOWrapper.read', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2'),\n    ('io.BufferedReader.read', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2')," tests/conftest.py
+  # Count the mcp 2 handshake (server/discover replaced initialize) in the durable session tests
+  sed -i "s/snapshot({'initialize': /snapshot({'server\/discover': /" tests/durable_exec/test_durable_operation.py
+  # Send tools/list_changed on the request's stream, as the 2026-07-28 MCP protocol drops notifications not tied to a request
+  sed -i "s/^        await ctx.session.send_tool_list_changed()$/        from mcp.types import ToolListChangedNotification\n\n        await ctx.send_notification(ToolListChangedNotification())/" tests/test_tool_population_diff.py
+  # Ignore tenacity 9.2's deprecation of the 'initial' parameter, which google-genai still passes
+  sed -i "/^    \"ignore::DeprecationWarning:botocore\.\*\",$/a\    \"ignore:The 'initial' parameter is deprecated, use 'multiplier' instead:DeprecationWarning\"," pyproject.toml
+  # Define the session-scoped sentence-transformers fixture as a classmethod, as pytest 9.2 deprecates instance-method session fixtures
+  sed -i "s/^    def stsb_bert_tiny_model(self):$/    @classmethod\n    def stsb_bert_tiny_model(cls):/;s/^        return self._load_stsb_bert_tiny_model()$/        return cls()._load_stsb_bert_tiny_model()/" tests/test_embeddings.py
+  # Mock httpx2 instead of httpx in the Hugging Face client lifecycle tests, as huggingface-hub 2 builds httpx2 clients
+  sed -i '/^def test_unentered_huggingface_model_gets_new_client_on_new_event_loop($/,/^    return clients$/ s/\bhttpx\.\(AsyncHTTPTransport\|Request\|Response\)\b/httpx2.\1/g' tests/test_http_client_lifecycle.py
+  # Start multiprocessing's resource tracker before the tests, as Python 3.14's forkserver default makes tqdm's lock in sentence-transformers launch it mid-test
+  sed -i "s/^def pytest_configure(config: pytest.Config) -> None:$/def pytest_configure(config: pytest.Config) -> None:\n    import multiprocessing.resource_tracker\n\n    multiprocessing.resource_tracker.ensure_running()/" tests/conftest.py
+  # Import ddgs when the tests load, like upstream does for pandas, as its first import scans its engines folder (blocking) inside whichever async test needs it first
+  sed -i 's/^\(    import pandas  # pyright: ignore\[reportUnusedImport\] # noqa: F401\)$/\1\n\nwith suppress(ImportError):\n    import ddgs.ddgs  # pyright: ignore[reportUnusedImport] # noqa: F401/' tests/conftest.py
+  # Expect httpx2 in huggingface-hub's requirements, as huggingface-hub 2 replaced httpx with httpx2 (pydantic-ai still imports legacy httpx for it)
+  sed -i "s/^    assert 'httpx' in _requirement_names('huggingface-hub')$/    assert 'httpx2' in _requirement_names('huggingface-hub')/" tests/test_httpx2_sdk_readiness.py
+  # Use google-genai 3 (backport of upstream's #14728 and batch service tier fix: it defaults to the v1 API and warns on SERVICE_TIER_* values)
+  patch -Np1 -i ../google-genai-3.patch
+  # Price the tests at the release date (backport of upstream's #15474), as genai-prices schedules price changes by date
+  patch -Np1 -i ../fixed-price-date.patch
+  # Turn off logfire 6's own baggage attributes on log records in the two include_baggage=False tests
+  patch -Np1 -i ../logfire-6.patch
+  # Import the public opentelemetry.logs module, as opentelemetry-api 1.46 deprecated opentelemetry._logs
+  sed -i 's/from opentelemetry\._logs import/from opentelemetry.logs import/' pydantic_evals/pydantic_evals/_otel_emit.py tests/evals/test_otel_emit.py
+  # Follow anthropic 2's move of the Bedrock and AWS clients in the BlockBuster exemptions
+  sed -i "s/'anthropic\/lib\/\(bedrock\|aws\)\//'anthropic\/_cloud_clients\/\1\//" tests/conftest.py
+  # Ignore anthropic 2's deprecation warning for claude-opus-4-5 too, as the recordings use it
+  sed -i "s/The model 'claude-sonnet-4-5(-20250929)?' is deprecated/The model 'claude-(sonnet-4-5(-20250929)?|opus-4-5(-20251101)?)' is deprecated/" pyproject.toml
+  # Support anthropic 2.6 (backport of upstream's #12707 and #18885): max_retries raised a TypeError on Bedrock clients and strict schemas lost the type of enums
+  patch -Np1 -i ../anthropic-2.patch
+  # Accept the prompt arguments without the generated description fastmcp 4.2 no longer adds
+  sed -i "/async def test_list_prompts_returns_pai_types/,/async def /{/# FastMCP generates this text/d;/# that the argument's JSON schema/d;/description=IsStr(regex=r'\.\*\\\\{\"type\":\"string\"/d}" tests/test_mcp.py
+  # Expect no message-batches beta header, as anthropic 2 stopped sending it
+  sed -i "s/'message-batches-2024-09-24'/None/;s/,message-batches-2024-09-24'/'/" tests/models/test_anthropic_batch.py tests/models/test_anthropic_batch_vcr.py
+  # Use an HTTPS gateway URL (as upstream does later), as botocore 1.44 refuses to send a Bearer token over HTTP
+  sed -i "/^async def test_gateway_provider_with_bedrock/,/^async def test_model_provider_argument/s|http://localhost:8787|https://localhost:8787|" tests/providers/test_gateway.py
+  sed -i 's|uri: http://localhost:8787|uri: https://localhost:8787|' tests/providers/cassettes/test_gateway/test_gateway_provider_with_bedrock.yaml
+  # Expect a status description on the tool spans too, as logfire 6 sets it when an exception is recorded
+  sed -i "s/^        (IsStr(regex=r'\\\\w+: \[\\\\s\\\\S\]+') if include_content else None) if name.startswith('invoke_agent') else None$/        IsStr(regex=r'\\\\w+: [\\\\s\\\\S]+') if include_content else None/" tests/test_logfire.py
+}
+
+build() {
+  cd "$_name0-$pkgver"
+  export UV_DYNAMIC_VERSIONING_BYPASS=$pkgver
+  python -m build --wheel --no-isolation ${_name0//-ai/_}$_name4
+  python -m build --wheel --no-isolation ${_name0//-/_}_$_name3
+  python -m build --wheel --no-isolation ${_name0//-ai/_}$_name2
+  python -m build --wheel --no-isolation
+  python -m build --wheel --no-isolation $_name1
+}
+
+check() {
+  local pytest_options=(
+    -vv
+    --disable-warnings
+    -p 'no:benchmark'
+    -n auto
+  )
+  cd "$_name0-$pkgver"
+  python -m venv --system-site-packages test-env
+  ln -sf /usr/bin/ruff test-env/bin/ruff
+  ln -sf /usr/bin/pytest test-env/bin/pytest
+  test-env/bin/python -m installer ${_name0//-ai/_}$_name4/dist/*.whl
+  test-env/bin/python -m installer ${_name0//-/_}_$_name3/dist/*.whl
+  rm -rf test-env/bin/pai
+  test-env/bin/python -m installer ${_name0//-ai/_}$_name2/dist/*.whl
+  test-env/bin/python -m installer dist/*.whl
+  test-env/bin/python -m installer $_name1/dist/*.whl
+  PATH="$srcdir"/$_name0-$pkgver/test-env/bin:$PATH test-env/bin/python -m pytest "${pytest_options[@]}" tests
+}
+
+package_python-pydantic-graph() {
+  pkgdesc='Graph and state machine library.'
+  depends+=('python-anyio'
+            'python-logfire-api'
+            'python-pydantic'
+            'python-typing-inspection')
+  url="$_repo/tree/main/${_name0//-ai/_}$_name4"
+  cd "$_name0-$pkgver"
+  python -m installer --destdir="$pkgdir" ${_name0//-ai/_}$_name4/dist/*.whl
+  install -Dm644 ${_name0//-ai/_}$_name4/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
+
+package_python-pydantic-ai-slim() {
+  pkgdesc='Agent Framework / shim to use Pydantic with LLMs, slim package.'
+  depends+=('python-anyio'
+            'python-griffelib'
+            'python-httpx2'
+            'python-pydantic'
+            'python-pydantic-graph'
+            'python-opentelemetry-api'
+            'python-typing-inspection'
+            'python-genai-prices')
+  optdepends=('python-logfire: logfire'
+              'python-opentelemetry-instrumentation-httpx: logfire'
+
+              'python-openai: openai'
+              'python-tiktoken: openai'
+
+              'python-cohere: cohere'
+
+              'python-google-genai: google'
+
+              'python-anthropic: anthropic'
+
+              'python-xai-sdk: xai'
+
+              'python-groq: groq'
+
+              'python-openai: openrouter'
+
+              'python-mistralai: mistral'
+
+              'python-boto3: bedrock'
+
+              'python-openai: bedrock-mantle'
+              'python-botocore: bedrock-mantle'
+
+              'python-openai: zai'
+
+              'python-openai: snowflake'
+
+              'python-openai: crusoe'
+
+              'python-openai: cerebras'
+
+              'python-typesafe-sdk: typesafe'
+
+              'python-huggingface-hub: huggingface'
+              'python-hf-xet: huggingface'
+
+              'python-sentence-transformers: sentence-transformers'
+
+              'python-voyageai: voyageai'
+
+              'python-ddgs: duckduckgo'
+
+              'python-tavily-python: tavily'
+
+              'python-exa-py: exa'
+
+              'python-markdownify: web-fetch'
+
+              'python-rich: cli'
+              'python-prompt_toolkit: cli'
+              'python-argcomplete: cli'
+              'python-pyperclip: cli'
+              'python-pyyaml: cli'
+
+              'python-websockets: realtime'
+
+              'python-openai: openai-realtime'
+              'python-tiktoken: openai-realtime'
+              'python-websockets: openai-realtime'
+
+              'python-google-genai: google-realtime'
+              'python-websockets: google-realtime'
+
+              'python-xai-sdk: xai-realtime'
+              'python-openai: xai-realtime'
+              'python-tiktoken: xai-realtime'
+              'python-websockets: xai-realtime'
+
+              'python-websockets: elevenlabs-agents-realtime'
+
+              'python-openai: elevenlabs-realtime'
+              'python-tiktoken: elevenlabs-realtime'
+              'python-websockets: elevenlabs-realtime'
+
+              'python-fastmcp-slim: mcp'
+              'python-authlib: mcp'
+              'python-httpx2: mcp'
+              'python-mcp: mcp'
+              'python-opentelemetry-api: mcp'
+              'python-py-key-value-aio: mcp'
+              'python-aiofile: mcp'
+              'python-anyio: mcp'
+              'python-cachetools: mcp'
+              'python-starlette: mcp'
+
+              'python-fastmcp-tasks: mcp-tasks'
+              'python-fastmcp-slim: mcp-tasks'
+              'python-authlib: mcp-tasks'
+              'python-httpx2: mcp-tasks'
+              'python-mcp: mcp-tasks'
+              'python-opentelemetry-api: mcp-tasks'
+              'python-py-key-value-aio: mcp-tasks'
+              'python-aiofile: mcp-tasks'
+              'python-anyio: mcp-tasks'
+              'python-cachetools: mcp-tasks'
+              'python-starlette: mcp-tasks'
+
+              'python-pydantic-evals: evals'
+
+              'python-starlette: ui'
+
+              'python-ag-ui-protocol: ag-ui'
+              'python-starlette: ag-ui'
+
+              'python-starlette: web'
+              'uvicorn: web'
+
+              'python-tenacity: retries'
+              'python-httpx: retries'
+
+              'python-temporalio: temporal'
+
+              'python-dbos: dbos'
+
+              'python-prefect: prefect'
+
+              'python-pyyaml: spec'
+              'python-pydantic-handlebars: spec')
+  url="$_repo/tree/main/${_name0//-/_}_$_name3"
+  cd "$_name0-$pkgver"
+  python -m installer --destdir="$pkgdir" ${_name0//-/_}_$_name3/dist/*.whl
+  install -Dm644 ${_name0//-/_}_$_name3/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
+
+package_python-pydantic-evals() {
+  pkgdesc='Framework for evaluating stochastic code execution, especially code making use of LLMs.'
+  depends+=('python-rich'
+            'python-logfire-api'
+            'python-pydantic'
+            'python-pydantic-ai-slim'
+            'python-anyio'
+            'python-pyyaml')
+  optdepends=('python-logfire: logfire')
+  url="$_repo/tree/main/${_name0//-ai/_}$_name2"
+  cd "$_name0-$pkgver"
+  python -m installer --destdir="$pkgdir" ${_name0//-ai/_}$_name2/dist/*.whl
+  install -Dm644 ${_name0//-ai/_}$_name2/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
+
+package_python-pydantic-ai() {
+  pkgdesc='Agent Framework / shim to use Pydantic with LLMs.'
+  depends+=('python-pydantic-ai-slim'
+            'python-openai'
+            'python-tiktoken'
+            'python-anthropic'
+            'python-google-genai'
+            'python-rich'
+            'python-prompt_toolkit'
+            'python-argcomplete'
+            'python-pyperclip'
+            'python-pyyaml'
+            'python-fastmcp-slim'
+            'python-authlib'
+            'python-httpx2'
+            'python-mcp'
+            'python-opentelemetry-api'
+            'python-py-key-value-aio'
+            'python-aiofile'
+            'python-anyio'
+            'python-cachetools'
+            'python-starlette'
+            'python-pydantic-evals'
+            'uvicorn'
+            'python-logfire'
+            'python-opentelemetry-instrumentation-httpx')
+  optdepends=('python-dbos: dbos'
+
+              'python-prefect: prefect'
+
+              'python-sentence-transformers: sentence-transformers'
+
+              'python-voyageai: voyageai'
+
+              'python-cohere: cohere'
+
+              'python-mistralai: mistral'
+
+              'python-boto3: bedrock'
+
+              'python-openai: bedrock-mantle'
+              'python-botocore: bedrock-mantle'
+
+              'python-xai-sdk: xai'
+
+              'python-groq: groq'
+
+              'python-openai: openrouter'
+
+              'python-huggingface-hub: huggingface'
+              'python-hf-xet: huggingface'
+
+              'python-typesafe-sdk: typesafe'
+
+              'python-ag-ui-protocol: ag-ui'
+              'python-starlette: ag-ui'
+
+              'python-starlette: ui'
+
+              'python-ddgs: duckduckgo'
+
+              'python-tavily-python: tavily'
+
+              'python-exa-py: exa'
+
+              'python-markdownify: web-fetch'
+
+              'python-tenacity: retries'
+              'python-httpx: retries'
+
+              'python-temporalio: temporal'
+
+              'python-pyyaml: spec'
+              'python-pydantic-handlebars: spec'
+
+              'python-fastmcp-tasks: mcp-tasks'
+              'python-fastmcp-slim: mcp-tasks'
+              'python-authlib: mcp-tasks'
+              'python-httpx2: mcp-tasks'
+              'python-mcp: mcp-tasks'
+              'python-opentelemetry-api: mcp-tasks'
+              'python-py-key-value-aio: mcp-tasks'
+              'python-aiofile: mcp-tasks'
+              'python-anyio: mcp-tasks'
+              'python-cachetools: mcp-tasks'
+              'python-starlette: mcp-tasks'
+
+              'python-websockets: realtime'
+
+              'python-openai: openai-realtime'
+              'python-tiktoken: openai-realtime'
+              'python-websockets: openai-realtime'
+
+              'python-google-genai: google-realtime'
+              'python-websockets: google-realtime'
+
+              'python-xai-sdk: xai-realtime'
+              'python-openai: xai-realtime'
+              'python-tiktoken: xai-realtime'
+              'python-websockets: xai-realtime'
+
+              'python-websockets: elevenlabs-agents-realtime'
+
+              'python-openai: elevenlabs-realtime'
+              'python-tiktoken: elevenlabs-realtime'
+              'python-websockets: elevenlabs-realtime')
+  url="$_repo"
+  cd "$_name0-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  rm "$pkgdir"/usr/bin/pai
+  install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
+
+package_python-clai() {
+  pkgdesc='PydanticAI CLI: command line interface to chat to LLMs.'
+  depends+=('python-pydantic-ai')
+  url="$_repo/tree/main/$_name1"
+  cd "$_name0-$pkgver"
+  python -m installer --destdir="$pkgdir" $_name1/dist/*.whl
+  install -Dm644 $_name1/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
