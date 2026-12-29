@@ -7,7 +7,7 @@ _name1=clai
 _name0=pydantic-ai
 pkgbase=python-$_name0
 pkgname=(python-${_name0//-ai/}-$_name4 python-$_name0-$_name3 python-${_name0//-ai/}-$_name2 python-$_name0 python-$_name1)
-pkgver=2.65.0
+pkgver=2.71.0
 pkgrel=1
 arch=('any')
 _repo='https://github.com/pydantic/pydantic-ai'
@@ -82,17 +82,15 @@ checkdepends=('python-anyio'
               'git'
               'procps-ng')
 source=("$_name0-$pkgver.tar.gz::$_repo/archive/refs/tags/v$pkgver.tar.gz"
-        'mcp-v2-test-server.patch'
         'google-genai-3.patch'
         'fixed-price-date.patch'
         'logfire-6.patch'
         'anthropic-2.patch')
-sha256sums=('0283a0a2cf74022daeca8cf8dc4ef85bf53806b5be2739e6d9990b79a97649de'
-            '530697bdaea5cb65201cba2a77a4acf671d25ed7979ffc8b4e0b8bde3fb00837'
-            'ea8e7c5c367f5c008c96248eead8435971dfe14959b6bf869c94879e70fbdcb2'
-            '94e94ea7eb9a6f8a28401d0bee11a75ab854b8fd7fdddde0d072e7f338037208'
-            '64e2d558c5e513f17e0720f1f8d4d7d6701f909c406f3dab15b0774a2e4437ae'
-            '8be967fcc81ba431dede21bc53e3e4172b8faf5c5f90ef5a85a917f719e87e38')
+sha256sums=('9b8fae2b784097e96bd697841baa7c125932ae539a9c30a724fb44b077d4724d'
+            '16e43c33e97c00221dc26e8d7fce11fbdc580202852e577493387c79acdf8a6c'
+            '3c01ddfdd2c72599754b72dc1a4cfaf67e5dcd438e581d6fa9b4dcd6e7a2fd72'
+            'a7747ff46e18806b0e2eb84988fe254a219545a89318705dca05c9cedac38883'
+            'a26246c305d16bb62156ed4f2049d62c65c4b278fd2124b8e0bdc0a7a54fedac')
 
 prepare() {
   cd "$_name0-$pkgver"
@@ -104,16 +102,13 @@ prepare() {
   sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'huggingface_hub\/utils\/_runtime.py', '_get_version'),\n    ('io.TextIOWrapper.read', 'huggingface_hub\/utils\/_runtime.py', '_get_version')," tests/conftest.py
   # Replay the Hugging Face cassettes through the /v1 router with model:provider names, as huggingface-hub 2.8 sends every conversational provider there
   grep -rl --include='*.yaml' 'uri: https://router.huggingface.co/' tests | xargs sed -i -E '/uri: https:\/\/router.huggingface.co\/[a-z]+\/.*chat\/completions/s|co/.*|co/v1/chat/completions|'
-  # Raise an httpx2 timeout in the mock transport, as huggingface-hub 2 only converts httpx2.TimeoutException to InferenceTimeoutError
-  sed -i "s/^import httpx$/import httpx\nimport httpx2/;s/^    raise TimeoutError$/    raise httpx2.TimeoutException('timed out')/" tests/models/test_huggingface.py
-  # Port the stdio test MCP server to mcp 2 (FastMCP was renamed MCPServer and the low-level handlers are registered with add_request_handler)
-  patch -Np1 -i ../mcp-v2-test-server.patch
+  sed -i 's/model: meta-llama\/llama-3.1-8b-instruct$/model: meta-llama\/Llama-3.1-8B-Instruct:novita/' tests/models/cassettes/test_huggingface_logprobs/*.yaml
+  # Use httpx2 for Hugging Face, as huggingface-hub 2 replaced httpx with it: its connection errors were not caught, and httpx may not be installed
+  sed -i 's/^import httpx$/import httpx2 as httpx/' pydantic_ai_slim/pydantic_ai/models/huggingface.py
+  sed -i 's/^from httpx import AsyncClient$/from httpx2 import AsyncClient/' pydantic_ai_slim/pydantic_ai/providers/huggingface.py
+  sed -i "s/^import httpx$/import httpx2 as httpx/;s/^    raise TimeoutError$/    raise httpx.TimeoutException('timed out')/" tests/models/test_huggingface.py
   # Allow pydantic-ai's mcp version lookup (importlib.metadata) in the event loop, as only the mcp 2 code path calls it during a run
   sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2'),\n    ('os.listdir', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2'),\n    ('io.TextIOWrapper.read', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2'),\n    ('io.BufferedReader.read', 'pydantic_ai\/_mcp_compat.py', 'is_mcp_sdk_v2')," tests/conftest.py
-  # Count the mcp 2 handshake (server/discover replaced initialize) in the durable session tests
-  sed -i "s/snapshot({'initialize': /snapshot({'server\/discover': /" tests/durable_exec/test_durable_operation.py
-  # Send tools/list_changed on the request's stream, as the 2026-07-28 MCP protocol drops notifications not tied to a request
-  sed -i "s/^        await ctx.session.send_tool_list_changed()$/        from mcp.types import ToolListChangedNotification\n\n        await ctx.send_notification(ToolListChangedNotification())/" tests/test_tool_population_diff.py
   # Ignore tenacity 9.2's deprecation of the 'initial' parameter, which google-genai still passes
   sed -i "/^    \"ignore::DeprecationWarning:botocore\.\*\",$/a\    \"ignore:The 'initial' parameter is deprecated, use 'multiplier' instead:DeprecationWarning\"," pyproject.toml
   # Define the session-scoped sentence-transformers fixture as a classmethod, as pytest 9.2 deprecates instance-method session fixtures
@@ -124,9 +119,9 @@ prepare() {
   sed -i "s/^def pytest_configure(config: pytest.Config) -> None:$/def pytest_configure(config: pytest.Config) -> None:\n    import multiprocessing.resource_tracker\n\n    multiprocessing.resource_tracker.ensure_running()/" tests/conftest.py
   # Import ddgs when the tests load, like upstream does for pandas, as its first import scans its engines folder (blocking) inside whichever async test needs it first
   sed -i 's/^\(    import pandas  # pyright: ignore\[reportUnusedImport\] # noqa: F401\)$/\1\n\nwith suppress(ImportError):\n    import ddgs.ddgs  # pyright: ignore[reportUnusedImport] # noqa: F401/' tests/conftest.py
-  # Expect httpx2 in huggingface-hub's requirements, as huggingface-hub 2 replaced httpx with httpx2 (pydantic-ai still imports legacy httpx for it)
+  # Expect httpx2 in huggingface-hub's requirements, as huggingface-hub 2 replaced httpx with httpx2
   sed -i "s/^    assert 'httpx' in _requirement_names('huggingface-hub')$/    assert 'httpx2' in _requirement_names('huggingface-hub')/" tests/test_httpx2_sdk_readiness.py
-  # Use google-genai 3 (backport of upstream's #14728 and batch service tier fix: it defaults to the v1 API and warns on SERVICE_TIER_* values)
+  # Use google-genai 3 (backport of upstream's #14728 and batch service tier fix: it defaults to the v1 API and warns on SERVICE_TIER_* values), which merges the user agents and knows the XHIGH thinking level
   patch -Np1 -i ../google-genai-3.patch
   # Price the tests at the release date (backport of upstream's #15474), as genai-prices schedules price changes by date
   patch -Np1 -i ../fixed-price-date.patch
@@ -138,17 +133,18 @@ prepare() {
   sed -i "s/'anthropic\/lib\/\(bedrock\|aws\)\//'anthropic\/_cloud_clients\/\1\//" tests/conftest.py
   # Ignore anthropic 2's deprecation warning for claude-opus-4-5 too, as the recordings use it
   sed -i "s/The model 'claude-sonnet-4-5(-20250929)?' is deprecated/The model 'claude-(sonnet-4-5(-20250929)?|opus-4-5(-20251101)?)' is deprecated/" pyproject.toml
-  # Support anthropic 2.6 (backport of upstream's #12707 and #18885): max_retries raised a TypeError on Bedrock clients and strict schemas lost the type of enums
+  # Keep the type beside enums in strict schemas with anthropic 2 (backport of upstream's #18885)
   patch -Np1 -i ../anthropic-2.patch
   # Accept the prompt arguments without the generated description fastmcp 4.2 no longer adds
   sed -i "/async def test_list_prompts_returns_pai_types/,/async def /{/# FastMCP generates this text/d;/# that the argument's JSON schema/d;/description=IsStr(regex=r'\.\*\\\\{\"type\":\"string\"/d}" tests/test_mcp.py
   # Expect no message-batches beta header, as anthropic 2 stopped sending it
   sed -i "s/'message-batches-2024-09-24'/None/;s/,message-batches-2024-09-24'/'/" tests/models/test_anthropic_batch.py tests/models/test_anthropic_batch_vcr.py
-  # Use an HTTPS gateway URL (as upstream does later), as botocore 1.44 refuses to send a Bearer token over HTTP
-  sed -i "/^async def test_gateway_provider_with_bedrock/,/^async def test_model_provider_argument/s|http://localhost:8787|https://localhost:8787|" tests/providers/test_gateway.py
-  sed -i 's|uri: http://localhost:8787|uri: https://localhost:8787|' tests/providers/cassettes/test_gateway/test_gateway_provider_with_bedrock.yaml
   # Expect a status description on the tool spans too, as logfire 6 sets it when an exception is recorded
   sed -i "s/^        (IsStr(regex=r'\\\\w+: \[\\\\s\\\\S\]+') if include_content else None) if name.startswith('invoke_agent') else None$/        IsStr(regex=r'\\\\w+: [\\\\s\\\\S]+') if include_content else None/" tests/test_logfire.py
+  # Expect the client's default betas in the Bedrock body, as anthropic 2 moves them there
+  sed -i "s/^        pytest.param({'max_tokens': 16}, None, id='no betas of ours'),$/        pytest.param({'max_tokens': 16}, ['b-client'], id='no betas of ours'),/" tests/models/anthropic/test_client_default_betas.py
+  # Accept the status error anthropic 2 raises itself instead of wrapping the transport's
+  sed -i "s/^    from anthropic import APIConnectionError as AnthropicAPIConnectionError, AsyncAnthropic$/    from anthropic import APIConnectionError as AnthropicAPIConnectionError, AsyncAnthropic, AuthenticationError/;s/^    assert isinstance(cause, httpx2.HTTPStatusError)$/    assert isinstance(cause, httpx2.HTTPStatusError | AuthenticationError)/" tests/test_retrying_transport_error_categories.py
 }
 
 build() {
@@ -169,6 +165,9 @@ check() {
     -n auto
   )
   cd "$_name0-$pkgver"
+  git init -q
+  git add pydantic_graph
+  git -c user.name=$pkgbase -c user.email=$pkgbase@localhost commit -q --allow-empty -m $pkgver
   python -m venv --system-site-packages test-env
   ln -sf /usr/bin/ruff test-env/bin/ruff
   ln -sf /usr/bin/pytest test-env/bin/pytest
