@@ -21,8 +21,15 @@ checkdepends=('python-anyio'
               'python-dirty-equals'
               'python-httpx'
               'python-inline-snapshot'
-              'python-pytest')
-optdepends=('python-logfire: logfire'
+              'python-pytest'
+              'python-a2a-sdk'
+              'python-grpcio')
+optdepends=('python-a2a-sdk: grpc'
+            'python-grpcio: grpc'
+            'python-grpcio-tools: grpc'
+            'python-grpcio-reflection: grpc'
+
+            'python-logfire: logfire'
 
             'python-pydantic-ai-slim: pydantic-ai')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
