@@ -164,8 +164,8 @@ sha256sums=('8ba5f92827e9892875c47e9c7a590a73d6082dc571389aa7b5f656e158034854')
 
 prepare() {
   cd "$pkgname-$pkgver"
-  # Use the maturin version shipped by Arch
-  sed -i '/^requires = /s/"maturin[<>=!~][^"]*"/"maturin"/' pyproject.toml
+  # Accept the maturin version shipped by Arch
+  sed -i '/^requires = /s/"maturin *[<>=!~][^"]*"/"maturin>=1.0,<2.0"/' pyproject.toml
 }
 
 build() {
