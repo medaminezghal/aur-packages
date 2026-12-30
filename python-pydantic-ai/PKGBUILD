@@ -87,12 +87,14 @@ source=("$_name0-$pkgver.tar.gz::$_repo/archive/refs/tags/v$pkgver.tar.gz"
         'google-genai-3.patch'
         'fixed-price-date.patch'
         'logfire-6.patch'
-        'anthropic-2.patch')
+        'anthropic-2.patch'
+        'anyio-4.17.patch')
 sha256sums=('9b8fae2b784097e96bd697841baa7c125932ae539a9c30a724fb44b077d4724d'
             '16e43c33e97c00221dc26e8d7fce11fbdc580202852e577493387c79acdf8a6c'
             '3c01ddfdd2c72599754b72dc1a4cfaf67e5dcd438e581d6fa9b4dcd6e7a2fd72'
             'a7747ff46e18806b0e2eb84988fe254a219545a89318705dca05c9cedac38883'
-            'a26246c305d16bb62156ed4f2049d62c65c4b278fd2124b8e0bdc0a7a54fedac')
+            'a26246c305d16bb62156ed4f2049d62c65c4b278fd2124b8e0bdc0a7a54fedac'
+            'ec46d08050d4b8d2051bc7c429be712e55da925d39c4e6ceb1f8e5b0df70b0b9')
 
 prepare() {
   cd "$_name0-$pkgver"
@@ -147,6 +149,8 @@ prepare() {
   sed -i "s/^        pytest.param({'max_tokens': 16}, None, id='no betas of ours'),$/        pytest.param({'max_tokens': 16}, ['b-client'], id='no betas of ours'),/" tests/models/anthropic/test_client_default_betas.py
   # Accept the status error anthropic 2 raises itself instead of wrapping the transport's
   sed -i "s/^    from anthropic import APIConnectionError as AnthropicAPIConnectionError, AsyncAnthropic$/    from anthropic import APIConnectionError as AnthropicAPIConnectionError, AsyncAnthropic, AuthenticationError/;s/^    assert isinstance(cause, httpx2.HTTPStatusError)$/    assert isinstance(cause, httpx2.HTTPStatusError | AuthenticationError)/" tests/test_retrying_transport_error_categories.py
+  # Don't wait for a sync tool's thread when the run is cancelled, free a failed sync call's error, and close the streams the tests leave open, as python-anyio 4.17 waits for the thread, keeps the result and reports errors at loop shutdown
+  patch -Np1 -i ../anyio-4.17.patch
 }
 
 build() {
