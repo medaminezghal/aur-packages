@@ -76,6 +76,10 @@ prepare() {
   cd "$_name-${_name}_${pkgver}_STABLE/$_name"
   # Don't search translations in the build directory, only in the installed one
   sed -i '/APP_TRANSLATIONS_BUILD_DIR=/d' gt-stacer/CMakeLists.txt
+  # A build chroot runs only a few processes
+  sed -i 's/\(procs2\?\.size() >\) 5/\1 1/' tests/core_test.cpp
+  # The program leaves out overlay filesystems on purpose, and the root of a build container can be one
+  sed -i -e 's/CHECK(hasRoot,/CHECK(hasRoot || QStorageInfo::root().fileSystemType() == "overlay",/' -e 's/^#include <QThread>/&\n#include <QStorageInfo>/' tests/core_test.cpp
 }
 
 build() {
@@ -88,6 +92,7 @@ check() {
   cd "$_name-${_name}_${pkgver}_STABLE/$_name"
   local _qt_modules=(Qt6Core Qt6Network Qt6Concurrent Qt6DBus)
   local _test
+  export QT_FORCE_STDERR_LOGGING=1
   for _test in security_test core_test; do
     g++ $CPPFLAGS $CXXFLAGS -std=c++17 -fPIC $(pkg-config --cflags "${_qt_modules[@]}") tests/$_test.cpp -o build/$_test $LDFLAGS build/gt-stacer-core/libgt-stacer-core.a $(pkg-config --libs "${_qt_modules[@]}")
     build/$_test
