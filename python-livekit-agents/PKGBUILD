@@ -5,7 +5,7 @@ _name1=livekit-plugins
 _plugins=(openai aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia perplexity phonic plivo polyai protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
 pkgbase=python-$_name0
 pkgname=(python-$_name0 ${_plugins[@]/#/python-$_name1-})
-pkgver=1.9.7
+pkgver=1.9.8
 pkgrel=1
 _plugins_pkgdesc=('Agent Framework plugin for services from OpenAI.'
                   'Agent Framework plugin for AirCaps AI speech-to-text.'
@@ -298,7 +298,7 @@ source=("$_repo/archive/refs/tags/$_name0@$pkgver.tar.gz"
         "$_name2-$_name2ver.tar.gz::https://github.com/livekit/$_name2/archive/refs/tags/v$_name2ver.tar.gz")
 source_x86_64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-x86_64-unknown-linux-gnu.zip")
 source_aarch64=("https://github.com/livekit/$_name2/releases/download/v$_name2ver/build-aarch64-unknown-linux-gnu.zip")
-sha256sums=('968e22cf8da5faebecec7d1eae02fbfed29e9fc194a607b0d52343fe278f1499'
+sha256sums=('ab2203c98b02d71113922ad6a08c082b5e5d7dabca4ff84eb5b9d848f7249232'
             '1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3'
             'a420326dbf4f37675bf14ae260fff776aee428ced887fc97e0936c36b96589f6'
             '7a2eb5667dc35714b4cb70324d3722f89580885ee5e51be5f2c793e7893d9a24'
