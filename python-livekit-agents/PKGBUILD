@@ -222,7 +222,7 @@ nabrah=('python-livekit-agents' 'python-aiohttp')
 neuphonic=('python-livekit-agents')
 nltk=('python-livekit-agents' 'python-nltk' 'nltk-data')
 nvidia=('python-livekit-agents' 'python-grpcio' 'python-nvidia-riva-client' 'python-numpy: personaplex' 'python-sphn: personaplex')
-openai=('python-livekit-agents' 'python-numpy' 'python-pillow' 'python-openai' 'python-httpx2' 'python-google-auth: vertex')
+openai=('python-livekit-agents' 'python-numpy' 'python-pillow' 'python-openai' 'python-websockets' 'python-httpx2' 'python-google-auth: vertex')
 perplexity=('python-livekit-agents' 'python-livekit-plugins-openai' 'python-httpx2')
 phonic=('python-livekit-agents' 'python-websockets' 'python-aiohttp' 'python-phonic')
 plivo=('python-livekit-agents')
@@ -259,10 +259,10 @@ vlmrun=('python-livekit-agents' 'python-pillow' 'python-livekit-plugins-openai')
 xai=('python-livekit-agents' 'python-livekit-plugins-openai' 'python-httpx2')
 zoom_ai=('python-livekit-agents')
 makedepends=('python-hatchling'
+             'python-setuptools'
              'python-build'
              'python-installer'
-             'python-wheel'
-             'python-setuptools')
+             'python-wheel')
 checkdepends=('python-rimelabs-sdk'
               'python-dotenv'
               'python-scikit-learn'
