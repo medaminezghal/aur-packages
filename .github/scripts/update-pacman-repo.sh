@@ -39,27 +39,83 @@ fi
 
 existing=$(assets)
 for f in "$db" "$files_db"; do
-  if grep -qxF "$f" <<< "$existing"; then
-    gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "$f" -D "$work"
-  fi
+  # The plain copy holds the same data, for when a failed upload left only that one.
+  for copy in "$f" "${f%.tar.zst}"; do
+    if grep -qxF "$copy" <<< "$existing"; then
+      gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "$copy" -O "$work/$f"
+      break
+    fi
+  done
 done
 
 # Map each package name to the file name and pkgbase the repository currently holds for it.
-declare -A old=() old_base=()
+declare -A old=() old_base=() old_entry=()
+to_delete=()
+mkdir "$work/dbx" "$work/filesx"
 if [[ -f "$work/$db" ]]; then
-  mkdir "$work/dbx"
   bsdtar -xf "$work/$db" -C "$work/dbx"
+fi
+read_db() {
+  local desc name file
   for desc in "$work"/dbx/*/desc; do
     [[ -f "$desc" ]] || continue
     name=$(sed -n '/^%NAME%$/{n;p;q}' "$desc")
     file=$(sed -n '/^%FILENAME%$/{n;p;q}' "$desc")
     old[$name]=$file
     old_base[$name]=$(sed -n '/^%BASE%$/{n;p;q}' "$desc")
+    old_entry[$name]=$(basename "$(dirname "$desc")")
   done
+}
+read_db
+
+# The files database holds the same entries: take from it those the database lost, as
+# long as their package is still in the release.
+if [[ -f "$work/$files_db" ]]; then
+  bsdtar -xf "$work/$files_db" -C "$work/filesx"
+  restored=0
+  for desc in "$work"/filesx/*/desc; do
+    [[ -f "$desc" ]] || continue
+    name=$(sed -n '/^%NAME%$/{n;p;q}' "$desc")
+    file=$(sed -n '/^%FILENAME%$/{n;p;q}' "$desc")
+    if [[ -z "${old[$name]:-}" ]] && grep -qxF "$file" <<< "$existing"; then
+      entry=$(basename "$(dirname "$desc")")
+      mkdir "$work/dbx/$entry"
+      cp "$desc" "$work/dbx/$entry/desc"
+      restored=$((restored + 1))
+    fi
+  done
+  if (( restored > 0 )); then
+    echo "::warning::Restored $restored package(s) missing from the database."
+    bsdtar --zstd -cf "$work/$db" -C "$work/dbx" .
+    read_db
+  fi
+
+  # Older versions it still lists beside the current one, as the lost database didn't
+  # say they were replaced.
+  stale=false
+  for desc in "$work"/filesx/*/desc; do
+    [[ -f "$desc" ]] || continue
+    name=$(sed -n '/^%NAME%$/{n;p;q}' "$desc")
+    file=$(sed -n '/^%FILENAME%$/{n;p;q}' "$desc")
+    if [[ -n "${old[$name]:-}" && "${old[$name]}" != "$file" && -d "$work/filesx/${old_entry[$name]}" ]]; then
+      echo "Removing the old entry of $name ($file)."
+      rm -r "$(dirname "$desc")"
+      to_delete+=("$file" "$file.sig")
+      stale=true
+    fi
+  done
+  if $stale; then
+    bsdtar --zstd -cf "$work/$files_db" -C "$work/filesx" .
+  fi
+fi
+
+# Never start a new database over an existing repository.
+if (( ${#old[@]} == 0 )) && grep -q '\.pkg\.tar\.[a-z0-9]*$' <<< "$existing"; then
+  echo "::error::The release holds packages but no usable database, not replacing it."
+  exit 1
 fi
 
 new_pkgs=()
-to_delete=()
 declare -A new_names=() new_bases=()
 for pkg in "$@"; do
   info=$(bsdtar -xOf "$pkg" .PKGINFO)
@@ -138,8 +194,15 @@ done
 gpg --batch --armor --export "$GPG_KEY" > "$work/$REPO_NAME.asc"
 
 upload() {
-  gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --clobber "${@/#/$work/}"
-  local now
+  # --clobber deletes the old file before it uploads the new one, so a failed upload
+  # leaves neither: try again.
+  local now try
+  for try in 1 2 3 4 5; do
+    gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --clobber "${@/#/$work/}" && break
+    (( try < 5 )) || { echo "::error::Could not upload $*"; exit 1; }
+    echo "Upload failed, trying again..."
+    sleep $((try * 10))
+  done
   now=$(assets)
   for f in "$@"; do
     grep -qxF "$f" <<< "$now" || { echo "::error::Asset $f is missing after upload (renamed by GitHub?)"; exit 1; }
@@ -154,9 +217,11 @@ if (( ${#new_pkgs[@]} > 0 )); then
   done
   upload "${pkg_assets[@]}"
 fi
-upload "$REPO_NAME.db" "$REPO_NAME.db.sig" "$db" "$db.sig" \
-       "$REPO_NAME.files" "$REPO_NAME.files.sig" "$files_db" "$files_db.sig" \
-       "$REPO_NAME.asc"
+# One copy at a time, so the other one is still there if an upload fails.
+for f in "$db" "$REPO_NAME.db" "$files_db" "$REPO_NAME.files"; do
+  upload "$f" "$f.sig"
+done
+upload "$REPO_NAME.asc"
 
 # Old files last, once the database no longer points to them.
 now=$(assets)
