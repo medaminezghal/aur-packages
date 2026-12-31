@@ -2,7 +2,7 @@
 
 _name0=livekit-agents
 _name1=livekit-plugins
-_plugins=(openai aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia perplexity phonic plivo polyai protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
+_plugins=(openai aircaps anam anthropic assemblyai asyncai atmee avatario avatartalk aws azure baseten bey bithuman bland boson-ai boson-avatar breezeblue cambai cartesia cerebras clova deepgram did elevenlabs fal finesse fireworksai fishaudio fonadalabs gladia gnani google gradium groq hamming hume inworld kalpa keyframe langchain lemonslice liveavatar lmnt lokutor meta microsoft-ai minimal minimax mistralai murf nabrah neuphonic nltk nvidia perplexity phonic plivo polyai protoface resemble reson8 respeecher rime rtzr runway sarvam silero silma simli simplismart smallestai soniox speechify speechmatics spitch stepfun synthesia tavus telnyx thunderphone turn-detector typecast typesafe ultravox upliftai vakyam vlmrun xai zoom-ai)
 pkgbase=python-$_name0
 pkgname=(python-$_name0 ${_plugins[@]/#/python-$_name1-})
 pkgver=1.9.8
@@ -24,6 +24,7 @@ _plugins_pkgdesc=('Agent Framework plugin for services from OpenAI.'
                   'LiveKit Agents Plugin for Bland.'
                   'Agent Framework plugin for Boson realtime models.'
                   'Agent Framework plugin for Boson Higgs Audio-Driven Avatar.'
+                  'LiveKit Agents plugin for BreezeBlue text-to-speech.'
                   'LiveKit Agents plugin for Camb.ai TTS.'
                   'LiveKit Agents Plugin for Cartesia.'
                   'Cerebras inference plugin for LiveKit Agents.'
@@ -183,6 +184,7 @@ bithuman=('python-livekit-agents' 'python-bithuman' 'python-pillow')
 bland=('python-livekit-agents')
 boson_ai=('python-livekit-agents' 'python-livekit-plugins-openai')
 boson_avatar=('python-livekit-agents' 'python-aiohttp')
+breezeblue=('python-livekit-agents' 'python-aiohttp')
 cambai=('python-livekit-agents' 'python-google-auth: vertex')
 cartesia=('python-livekit-agents')
 cerebras=('python-livekit-agents' 'python-numpy' 'python-livekit-plugins-openai' 'python-openai' 'python-httpx2' 'python-msgpack')
@@ -342,6 +344,8 @@ prepare(){
   sed -i '/^    lookup.__annotations__\["query"\] = query_type$/a\    lookup.__annotate__ = lambda _format=1: {"query": query_type, "return": str}' tests/test_plugin_google_realtime.py
   # Let the decoder's waiters, scheduled on the virtual-time event loop, run before the test checks their effect
   sed -i '/^async def test_a_tool_turn_ended_by_generation_complete_alone_closes_once_quiet(/,/^async def /s/^        await decoder.aclose()  .*/&\n        await asyncio.sleep(0)/' tests/test_plugin_google_realtime.py
+  # Replace async-timeout with the standard library's asyncio.timeout
+  sed -i 's/^from async_timeout import timeout as /from asyncio import timeout as /' $_name1/$_name1-breezeblue/${_name1//-//}/breezeblue/_realtime.py
   # Remove the plugins that aren't packaged and their tests
   rm -rf $_name1/$_name1-{krisp,palabra,spatialreal-ai,spatius} tests/test_krisp_*.py tests/test_plugin_{palabra,spatialreal_ai}.py
   # Remove tests that need docker
@@ -440,6 +444,7 @@ package_python-livekit-agents() {
               'python-livekit-plugins-bland: bland'
               'python-livekit-plugins-boson-ai: boson-ai'
               'python-livekit-plugins-boson-avatar: boson-avatar'
+              'python-livekit-plugins-breezeblue: breezeblue'
               'python-livekit-plugins-cambai: cambai'
               'python-livekit-plugins-cartesia: cartesia'
               'python-livekit-plugins-cerebras: cerebras'
