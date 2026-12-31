@@ -350,8 +350,6 @@ prepare(){
   rm -rf $_name1/$_name1-{krisp,palabra,spatialreal-ai,spatius} tests/test_krisp_*.py tests/test_plugin_{palabra,spatialreal_ai}.py
   # Remove tests that need docker
   rm -f tests/test_token_mode_e2e.py
-  # Use the setuptools version shipped by Arch
-  sed -i '/^requires = /s/"setuptools[<>=!~][^"]*"/"setuptools"/' "$srcdir"/$_name2-$_name2ver/pyproject.toml
   cp -f "$srcdir"/libplugins_ai_coustics_uniffi.so "$srcdir"/$_name2-$_name2ver/src/livekit/plugins/ai_coustics/libplugins_ai_coustics_uniffi.so
 }
 
