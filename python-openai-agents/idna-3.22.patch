@@ -1,0 +1,13 @@
+diff --git a/src/agents/models/_openai_websocket.py b/src/agents/models/_openai_websocket.py
+index 27904e1..52d383c 100644
+--- a/src/agents/models/_openai_websocket.py
++++ b/src/agents/models/_openai_websocket.py
+@@ -27,6 +27,8 @@ def _redact_owned_url_parser_error(error: BaseException) -> None:
+         error.args = (str(error).split(":", 1)[0],)
+     elif type(error).__module__ == "idna.core":
+         error.args = ("Invalid IDNA hostname",)
++        if hasattr(error, "text"):
++            error.text = "<redacted endpoint>"
+     elif type(error).__module__ == "ipaddress":
+         error.args = ("Invalid IP address",)
+     elif type(error) is ValueError:
