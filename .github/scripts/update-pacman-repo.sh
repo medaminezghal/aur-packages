@@ -17,6 +17,12 @@ read -ra remove <<< "${REMOVE:-}"
 db="$REPO_NAME.db.tar.zst"
 files_db="$REPO_NAME.files.tar.zst"
 work=$(mktemp -d)
+scripts=$(dirname "$(realpath "$0")")
+
+# Every call to GitHub is tried again until it works.
+gh() {
+  "$scripts/gh-retry.sh" "$@"
+}
 
 assets() {
   gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
@@ -42,7 +48,7 @@ for f in "$db" "$files_db"; do
   # The plain copy holds the same data, for when a failed upload left only that one.
   for copy in "$f" "${f%.tar.zst}"; do
     if grep -qxF "$copy" <<< "$existing"; then
-      gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "$copy" -O "$work/$f"
+      gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "$copy" -O "$work/$f" --clobber
       break
     fi
   done
@@ -226,20 +232,12 @@ upload "$REPO_NAME.asc"
 # Old files last, once the database no longer points to them. Everything is published by
 # now, so a failure here is only a warning: the next run deletes what is left.
 delete_asset() {
-  local left try
-  for try in 1 2 3; do
-    if gh release delete-asset "$RELEASE_TAG" "$1" -R "$GITHUB_REPOSITORY" -y; then
-      return 0
-    fi
-    # GitHub may have deleted it and still answered with an error.
-    if left=$(assets) && ! grep -qxF "$1" <<< "$left"; then
-      return 0
-    fi
-    if (( try < 3 )); then
-      sleep $((try * 5))
-    fi
-  done
-  return 1
+  local left
+  if gh release delete-asset "$RELEASE_TAG" "$1" -R "$GITHUB_REPOSITORY" -y; then
+    return 0
+  fi
+  # GitHub may have deleted it and still answered with an error, so the next try didn't find it.
+  left=$(assets) && ! grep -qxF "$1" <<< "$left"
 }
 
 cleanup() {
