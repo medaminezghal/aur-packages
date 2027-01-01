@@ -126,14 +126,14 @@ jobs:
 
             # Only runs on this repository's own branches: a fork's PR runs the fork's copy
             # of the workflow, so what it uploads can't be trusted.
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" \
+            run=$(.github/scripts/gh-retry.sh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" \
                     -q "[.artifacts[]
                          | select((.expired | not) and .workflow_run.head_repository_id == $REPO_ID)]
                         | sort_by(.created_at) | last | .workflow_run.id // empty") || run=
 
             dest="$RUNNER_TEMP/tested/$dir"
             if [[ -z "$run" ]] \
-               || ! gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$dest"; then
+               || ! .github/scripts/gh-retry.sh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$dest"; then
               echo "No tested build of $dir, it will be built."
               untested+=("$dir")
               continue
