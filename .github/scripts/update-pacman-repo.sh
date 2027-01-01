@@ -17,6 +17,12 @@ read -ra remove <<< "${REMOVE:-}"
 db="$REPO_NAME.db.tar.zst"
 files_db="$REPO_NAME.files.tar.zst"
 work=$(mktemp -d)
+scripts=$(dirname "$(realpath "$0")")
+
+# Every call to GitHub is tried again until it works.
+gh() {
+  "$scripts/gh-retry.sh" "$@"
+}
 
 assets() {
   gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
@@ -42,7 +48,7 @@ for f in "$db" "$files_db"; do
   # The plain copy holds the same data, for when a failed upload left only that one.
   for copy in "$f" "${f%.tar.zst}"; do
     if grep -qxF "$copy" <<< "$existing"; then
-      gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "$copy" -O "$work/$f"
+      gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p "$copy" -O "$work/$f" --clobber
       break
     fi
   done
@@ -223,14 +229,55 @@ for f in "$db" "$REPO_NAME.db" "$files_db" "$REPO_NAME.files"; do
 done
 upload "$REPO_NAME.asc"
 
-# Old files last, once the database no longer points to them.
-now=$(assets)
-for f in "${to_delete[@]}"; do
-  if grep -qxF "$f" <<< "$now"; then
-    gh release delete-asset "$RELEASE_TAG" "$f" -R "$GITHUB_REPOSITORY" -y
-    echo "Deleted old asset $f"
+# Old files last, once the database no longer points to them. Everything is published by
+# now, so a failure here is only a warning: the next run deletes what is left.
+delete_asset() {
+  local left
+  if gh release delete-asset "$RELEASE_TAG" "$1" -R "$GITHUB_REPOSITORY" -y; then
+    return 0
   fi
-done
+  # GitHub may have deleted it and still answered with an error, so the next try didn't find it.
+  left=$(assets) && ! grep -qxF "$1" <<< "$left"
+}
+
+cleanup() {
+  local now current f pkg failed=0
+  local -A listed=() listed_names=() delete=()
+  if ! now=$(assets) || ! current=$(bsdtar -xOf "$work/$db" '*/desc' | sed -n '/^%FILENAME%$/{n;p}') \
+     || [[ -z "$current" ]]; then
+    echo "::warning::Could not list the old files, they are left for the next run."
+    return 0
+  fi
+  while read -r f; do
+    listed[$f]=1
+    listed_names[${f%-*-*-*}]=1
+  done <<< "$current"
+  for f in "${to_delete[@]}"; do
+    delete[$f]=1
+  done
+
+  while read -r f; do
+    pkg=${f%.sig}
+    [[ "$pkg" == *.pkg.tar.* && -z "${listed[$pkg]:-}" ]] || continue
+    # Also the files earlier runs left, but only those of a package the database holds
+    # in another version: a package it doesn't hold at all may be one it lost.
+    if [[ -z "${delete[$f]:-}" && -z "${listed_names[${pkg%-*-*-*}]:-}" ]]; then
+      echo "::warning::$f is not in the database, keeping it."
+      continue
+    fi
+    if delete_asset "$f"; then
+      echo "Deleted old asset $f"
+      continue
+    fi
+    echo "::warning::Could not delete old asset $f"
+    failed=$((failed + 1))
+    if (( failed == 3 )); then
+      echo "::warning::Too many failures, the other old files are left for the next run."
+      return 0
+    fi
+  done <<< "$now"
+}
+cleanup
 
 if (( ${#new_pkgs[@]} > 0 )); then
   printf 'Published: %s\n' "${new_pkgs[@]}"
