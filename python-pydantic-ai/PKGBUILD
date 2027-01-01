@@ -104,6 +104,8 @@ prepare() {
   sed -i 's/HARDCODED_MODEL_INFERENCE_MAPPING\[provider\]\[model_id\]/HARDCODED_MODEL_INFERENCE_MAPPING.setdefault(provider, {})[model_id]/' tests/conftest.py
   # Allow huggingface-hub's one-time package version lookup (importlib.metadata) in the event loop, as huggingface-hub 2 does it while building request headers
   sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'huggingface_hub\/utils\/_runtime.py', '_get_version'),\n    ('io.TextIOWrapper.read', 'huggingface_hub\/utils\/_runtime.py', '_get_version')," tests/conftest.py
+  # Allow httpcore2's lookup of the system certificates in the event loop, as python-httpcore2 2.15.1 does it for every new client instead of leaving it to truststore
+  sed -i "/('os.getcwd', 'logfire\/_internal\/stack_info.py', 'is_user_code'),/a\    ('os.stat', 'httpcore2\/_ssl.py', 'default_ssl_context')," tests/conftest.py
   # Replay the Hugging Face cassettes through the /v1 router with model:provider names, as huggingface-hub 2.8 sends every conversational provider there
   grep -rl --include='*.yaml' 'uri: https://router.huggingface.co/' tests | xargs sed -i -E '/uri: https:\/\/router.huggingface.co\/[a-z]+\/.*chat\/completions/s|co/.*|co/v1/chat/completions|'
   sed -i 's/model: meta-llama\/llama-3.1-8b-instruct$/model: meta-llama\/Llama-3.1-8B-Instruct:novita/' tests/models/cassettes/test_huggingface_logprobs/*.yaml
