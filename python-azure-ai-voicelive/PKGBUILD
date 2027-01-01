@@ -45,8 +45,6 @@ sha256sums_aarch64=('edaf248684072b7d84c426ea5b6d20a3df96aa649280fc31452c1c2bb7e
 
 prepare() {
   cd "azure-sdk-for-python-${_name}_$pkgver/sdk/voicelive/$_name"
-  # Use the setuptools version shipped by Arch
-  sed -i '/^requires = /s/"\([^"<>=!~]*\)[<>=!~][^"]*"/"\1"/g' pyproject.toml ../../../eng/tools/azure-sdk-tools/pyproject.toml
   # devtools_testutils finds the repository root through its .git folder
   mkdir ../../../.git
   # Use the test proxy from the sources instead of downloading it during the tests
