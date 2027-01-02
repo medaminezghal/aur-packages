@@ -1,0 +1,135 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/providers/anthropic.py b/pydantic_ai_slim/pydantic_ai/providers/anthropic.py
+index c6ebb4b..7be67c3 100644
+--- a/pydantic_ai_slim/pydantic_ai/providers/anthropic.py
++++ b/pydantic_ai_slim/pydantic_ai/providers/anthropic.py
+@@ -2,10 +2,13 @@ from __future__ import annotations as _annotations
+ 
+ import os
+ import warnings
++from collections.abc import Iterator
+ from dataclasses import dataclass
+ from datetime import timedelta
+ from typing import TypeAlias, overload
+ 
++from pydantic import JsonValue
++
+ from pydantic_ai import ModelProfile
+ from pydantic_ai._http import AsyncHTTPClient, create_async_httpx2_client
+ from pydantic_ai.profiles import merge_profile
+@@ -303,7 +306,9 @@ class AnthropicJsonSchemaTransformer(JsonSchemaTransformer):
+         if self.strict is True:
+             from anthropic import transform_schema
+ 
+-            return transform_schema(schema)
++            transformed_schema = transform_schema(schema)
++            _restore_literal_types(schema, transformed_schema)
++            return transformed_schema
+         else:
+             return schema
+ 
+@@ -332,6 +337,60 @@ class AnthropicJsonSchemaTransformer(JsonSchemaTransformer):
+         return schema
+ 
+ 
++_PRIMITIVE_SCHEMA_TYPES = frozenset({'string', 'integer', 'number', 'boolean', 'null'})
++_SCHEMA_MAP_KEYWORDS = frozenset({'properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas', 'dependencies'})
++
++
++def _restore_literal_types(before: JsonValue, after: JsonValue, *, name_map: bool = False) -> None:
++    """Put back in `after`, in place, the `type` the SDK's `transform_schema()` dropped beside an `enum` or `const`.
++
++    From 2.x, `transform_schema()` drops the `type` of a schema with a primitive `enum` or `const` (`has_literals` in
++    `anthropic/lib/_parse/_transform.py`). The literals don't keep the value's JSON type: given
++    `{'enum': ['1', '2', '3']}`, `claude-haiku-5-5` answers `2`, not `'2'`, which fails validation and costs a retry.
++    With the `type` beside the `enum`, it answers `'2'`. https://github.com/pydantic/pydantic-ai/issues/18884
++    `AnthropicJsonSchemaTransformer` runs this for all Anthropic clients so 2.x matches locked 1.x behavior.
++
++    The `type` goes back only where 1.x keeps it: 1.x drops it from a schema with an `anyOf`, `oneOf` or `allOf`, which
++    `transform_schema()` writes as an `anyOf` or `allOf`. Only single primitive string types (`_PRIMITIVE_SCHEMA_TYPES`)
++    are restored: Anthropic's strict schema API accepts `{'const': None, 'type': 'null'}` (both strict tools and
++    `output_config.format`, HTTP 200 on `claude-haiku-5-5`), and rejects `type: None`, `type: 'object'`, and list
++    `type` values (including `['string', 'null']`, `['string', 'integer']`, and `['string']`) beside `enum` with HTTP
++    400. SDK 2.x also skips adding `additionalProperties: false` / `items` for `'object'` / `'array'` when
++    `has_literals` clears `type_`. `after` mirrors `before`, so each schema is
++    compared with its counterpart, and `name_map` marks a map of names to schemas.
++    """
++    if (
++        not name_map
++        and isinstance(before, dict)
++        and isinstance(after, dict)
++        and ('enum' in after or 'const' in after)
++        and isinstance(type_ := before.get('type'), str)
++        and type_ in _PRIMITIVE_SCHEMA_TYPES
++        and not any(key in after for key in ('type', 'anyOf', 'allOf'))
++    ):
++        after['type'] = type_
++    for before_child, after_child, child_name_map in _counterparts(before, after, name_map):
++        _restore_literal_types(before_child, after_child, name_map=child_name_map)
++
++
++def _counterparts(before: JsonValue, after: JsonValue, name_map: bool) -> Iterator[tuple[JsonValue, JsonValue, bool]]:
++    """Each value inside `before`, the one `transform_schema()` made of it in `after`, and whether it maps names.
++
++    A map of names to schemas, like `properties`, has names for keys, so a key there is never a keyword.
++    """
++    if isinstance(before, dict) and isinstance(after, dict):
++        for key, value in before.items():
++            # The SDK rewrites `oneOf` as `anyOf` with the same members, unless `anyOf` is a list already. In a map of
++            # names to schemas, `oneOf` is a name.
++            remapped = key == 'oneOf' and not isinstance(before.get('anyOf'), list) and not name_map
++            after_key = 'anyOf' if remapped else key
++            if after_key in after:
++                yield value, after[after_key], not name_map and key in _SCHEMA_MAP_KEYWORDS
++    elif isinstance(before, list) and isinstance(after, list):
++        for before_item, after_item in zip(before, after):
++            yield before_item, after_item, False
++
++
+ def _const_to_typed_enum(schema: JsonSchema) -> None:
+     """Rewrite a scalar `const` as a typed one-value `enum`, which Anthropic's `transform_schema()` keeps.
+ 
+diff --git a/tests/models/test_anthropic.py b/tests/models/test_anthropic.py
+index 5f1571b..1dd2114 100644
+--- a/tests/models/test_anthropic.py
++++ b/tests/models/test_anthropic.py
+@@ -4459,8 +4459,10 @@ async def test_stream_transport_error_mid_stream(allow_model_requests: None) ->
+ 
+     assert type(exc_info.value) is ModelConnectionError
+     assert exc_info.value.phase == 'read'
+-    assert exc_info.value.message == 'connection reset'
+-    assert isinstance(exc_info.value.__cause__, httpx2.ReadError)
++    assert 'connection reset' in exc_info.value.message
++    cause = exc_info.value.__cause__
++    transport_error = cause.__cause__ if isinstance(cause, APIConnectionError) else cause
++    assert isinstance(transport_error, httpx2.ReadError)
+ 
+ 
+ async def test_count_tokens_connection_error(allow_model_requests: None) -> None:
+diff --git a/tests/profiles/test_anthropic.py b/tests/profiles/test_anthropic.py
+index 2d851a5..644c7b2 100644
+--- a/tests/profiles/test_anthropic.py
++++ b/tests/profiles/test_anthropic.py
+@@ -18,11 +18,9 @@ from __future__ import annotations as _annotations
+ 
+ import warnings
+ from enum import Enum, IntEnum
+-from importlib.metadata import version
+ from typing import Annotated, Any, Literal
+ 
+ import pytest
+-from packaging.version import Version
+ from pydantic import BaseModel, Field
+ 
+ from pydantic_ai import BoolCriteria, Choices, UseEnumMemberDocstrings
+@@ -168,9 +166,8 @@ class Weight(UseEnumMemberDocstrings, Enum):
+ 
+ 
+ def _enum_schema(type_: str, value: str | int | float, *, description: str | None = None) -> dict[str, Any]:
+-    """Expected literal constraint: SDK 2.7.0 drops the redundant type beside an enum."""
+-    schema: dict[str, Any] = {'type': type_} if Version(version('anthropic')) < Version('2.7.0') else {}
+-    schema['enum'] = [value]
++    """Expected literal constraint from `AnthropicJsonSchemaTransformer`: keeps `type` beside `enum` on 1.x and 2.x."""
++    schema: dict[str, Any] = {'type': type_, 'enum': [value]}
+     if description is not None:
+         schema['description'] = description
+     return schema

@@ -1,0 +1,98 @@
+--- a/pydantic_ai_slim/pydantic_ai/_utils.py
++++ b/pydantic_ai_slim/pydantic_ai/_utils.py
+@@ -24,13 +24,12 @@ from collections.abc import (
+     Iterator,
+     Mapping,
+ )
+-from concurrent.futures import Executor
++from concurrent.futures import Executor, Future
+ from contextlib import aclosing, asynccontextmanager, contextmanager, suppress
+ from contextvars import ContextVar, copy_context
+ from dataclasses import MISSING, dataclass, fields, is_dataclass
+ from datetime import UTC, datetime
+ from enum import Enum
+-from functools import partial
+ from types import GenericAlias
+ from typing import (
+     TYPE_CHECKING,
+@@ -192,18 +191,18 @@ async def run_in_executor(func: Callable[_P, _R], *args: _P.args, **kwargs: _P.k
+     @overload
+     def call_with_sync_agent_guard(
+         return_outcome: Literal[True],
+-    ) -> tuple[Literal[True], _R] | tuple[Literal[False], BaseException]: ...
++    ) -> list[Any]: ...
+ 
+     def call_with_sync_agent_guard(
+         return_outcome: bool = False,
+-    ) -> _R | tuple[Literal[True], _R] | tuple[Literal[False], BaseException]:
++    ) -> _R | list[Any]:
+         token = _in_sync_callback.set(True)
+         try:
+             value = func(*args, **kwargs)
+-            return (True, value) if return_outcome else value
++            return [True, value] if return_outcome else value
+         except BaseException as exc:
+             if return_outcome:
+-                return False, exc
++                return [False, exc]
+             raise
+         finally:
+             _in_sync_callback.reset(token)
+@@ -219,12 +218,30 @@ async def run_in_executor(func: Callable[_P, _R], *args: _P.args, **kwargs: _P.k
+ 
+     # AnyIO's worker future retains a raised error in its own traceback. Relay an outcome only here:
+     # ThreadPoolExecutor needs a propagated exception to clear its worker frame.
+-    outcome = await run_sync(partial(call_with_sync_agent_guard, True), abandon_on_cancel=_abandon_on_cancel.get())
++    worker: Future[list[Any]] = Future()
++
++    def run_in_worker() -> None:
++        if worker.set_running_or_notify_cancel():
++            worker.set_result(call_with_sync_agent_guard(True))
++
++    # AnyIO 4.17 also waits for the thread when the task itself is cancelled, unless the thread is abandoned. So always
++    # abandon it, and wait for it here when it was an AnyIO scope that got cancelled.
++    try:
++        await run_sync(run_in_worker, abandon_on_cancel=True)
++    except anyio.get_cancelled_exc_class():
++        if _abandon_on_cancel.get() or anyio.current_effective_deadline() != -math.inf or worker.cancel():
++            raise
++        with anyio.CancelScope(shield=True):
++            await run_sync(worker.exception, abandon_on_cancel=True, limiter=anyio.CapacityLimiter(1))
++    outcome = worker.result()
+     try:
+         if outcome[0] is True:
+             return outcome[1]
+         raise outcome[1]
+     finally:
++        # The worker's frame, which the error's traceback reaches, keeps this list from AnyIO 4.17 on: empty it to not
++        # leave the error in a reference cycle.
++        outcome.clear()
+         del outcome
+ 
+ 
+--- a/tests/models/test_continuation_stream.py
++++ b/tests/models/test_continuation_stream.py
+@@ -433,6 +433,7 @@ async def test_snapshot_preserves_metadata_pin_across_inflight_segment() -> None
+     snapshot = stream.get()
+     assert snapshot.state == 'incomplete'  # a segment is still in flight → this is a live snapshot
+     assert snapshot.metadata == pin
++    await stream.aclose()
+ 
+ 
+ async def test_model_change_replaces_indices() -> None:
+@@ -622,6 +623,7 @@ async def test_close_stream_cancels_job_even_if_substream_teardown_fails() -> No
+     with pytest.raises(RuntimeError, match='connection teardown failed'):
+         await stream.cancel()
+     assert len(model.cancelled) == 1
++    await stream.aclose()
+ 
+ 
+ async def test_metadata_properties_track_current_segment_then_merged() -> None:
+@@ -1164,6 +1166,7 @@ async def test_cancel_teardown_survives_scope_cancellation() -> None:
+     # Despite the injected cancel, the server-side job cancel ran to completion (no leak).
+     assert model.completed
+     assert [r.provider_response_id for r in model.cancelled] == ['r1']
++    await stream.aclose()
+ 
+ 
+ async def test_detach_records_suspended_when_job_pending() -> None:
